@@ -8,7 +8,14 @@ export function mensajeWhatsApp(datos: any): string {
   const esCotizacion = !datos.num_factura;
   const total = Number(datos.total_venta || datos.total || 0);
   const saldo = Number(datos.saldo_pendiente) || 0;
-  const detalle = `${Number(datos.cantidad || 0).toLocaleString('es-HN')} ${datos.producto}`;
+  const cant = (n: number) => Number(n || 0).toLocaleString('es-HN', { maximumFractionDigits: 2 });
+  // Cotizaciones con varios productos traen `items`; facturas y pedidos, producto + cantidad.
+  const detalle =
+    Array.isArray(datos.items) && datos.items.length > 0
+      ? datos.items
+          .map((i: { cantidad: number; unidad: string; descripcion: string }) => (i.unidad === 'bloques' ? `${cant(i.cantidad)} ${i.descripcion}` : `${cant(i.cantidad)} ${i.unidad} de ${i.descripcion}`))
+          .join(', ')
+      : `${cant(datos.cantidad)} ${datos.producto}`;
 
   const lineas = esCotizacion
     ? [

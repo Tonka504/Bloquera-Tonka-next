@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Search, X, ScrollText, Printer, MessageCircle, Trash2, AlertTriangle } from 'lucide-react';
+import { Plus, Search, X, ScrollText, Printer, MessageCircle, Trash2, AlertTriangle, Shovel, Package } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   getCotizaciones,
@@ -10,25 +10,53 @@ import {
   getConfiguracion,
   type Cotizacion,
   type Configuracion,
+  type TipoItemCotizacion,
 } from '../../actions';
 import { generateInvoicePDF } from '../../../lib/generateInvoicePDF';
 import { compartirPorWhatsApp } from '../../../lib/compartirWhatsApp';
 import { calcularDescuento, labelDescuento, UMBRAL_DESCUENTO_AUTOMATICO, type DescuentoTipo } from '../../../lib/descuento';
-import { TIPOS_BLOQUE, dinero, entero, fechaCorta, hoyLocal, nombreBloque } from '../seguimiento/formato';
-import { Cargando } from '../../components/ui';
+import { dinero, entero, fechaCorta, hoyLocal } from '../seguimiento/formato';
+import { Cargando, IconoBloque } from '../../components/ui';
 
 const inputCls = 'field w-full py-2.5 text-base text-ink';
 const labelCls = 'block text-xs font-medium text-muted mb-1.5';
 const thCls = 'px-5 py-3.5 text-[11px] font-medium text-muted tracking-normal';
+const MAX_ITEMS = 8;
 
-function precioConfig(config: Configuracion | null, tipo: string) {
-  if (!config) return '';
+const OPCIONES_PRODUCTO: { value: TipoItemCotizacion; label: string }[] = [
+  { value: 'bloque_de_4"', label: 'Bloque de 4"' },
+  { value: 'bloque_de_5"', label: 'Bloque de 5"' },
+  { value: 'bloque_de_6"', label: 'Bloque de 6"' },
+  { value: 'arena_m3', label: 'Arena (m³)' },
+  { value: 'otro', label: 'Otro producto' },
+];
+
+type FilaItem = {
+  key: number;
+  tipo: TipoItemCotizacion;
+  descripcion: string;
+  unidad: string;
+  cantidad: string;
+  precio: string;
+};
+
+const esBloque = (t: TipoItemCotizacion) => t.startsWith('bloque_de_');
+
+function precioConfig(config: Configuracion | null, tipo: TipoItemCotizacion) {
+  if (!config || !esBloque(tipo)) return '';
   const p = tipo.includes('4') ? config.precio_bloque_4 : tipo.includes('5') ? config.precio_bloque_5 : config.precio_bloque_6;
   return Number(p) > 0 ? String(Number(p)) : '';
 }
 
+const fmtCant = (n: number) => n.toLocaleString('es-HN', { maximumFractionDigits: 2 });
+
+function textoLinea(i: Cotizacion['items'][number]) {
+  return i.unidad === 'bloques' ? `${fmtCant(i.cantidad)} × ${i.descripcion}` : `${fmtCant(i.cantidad)} ${i.unidad} · ${i.descripcion}`;
+}
+
 // Datos que espera la plantilla de lib/generateInvoicePDF.ts (sin num_factura = COTIZACIÓN).
 function datosPDF(c: Cotizacion) {
+  const bloques = c.items.filter((i) => i.unidad === 'bloques').reduce((s, i) => s + i.cantidad, 0);
   return {
     id: `COT-${String(c.id).padStart(4, '0')}`,
     // Mediodía para que la fecha no cambie de día por la zona horaria.
@@ -38,9 +66,10 @@ function datosPDF(c: Cotizacion) {
     identidad: c.identidad,
     direccion: c.direccion,
     telefono: c.telefono,
-    producto: nombreBloque(c.tipo_bloque),
-    cantidad: c.cantidad,
-    precio_unitario: c.precio_unitario,
+    items: c.items,
+    // Resumen en una línea (lo usa el mensaje de WhatsApp)
+    producto: c.items.map((i) => i.descripcion).join(', '),
+    cantidad: bloques,
     subtotal: c.subtotal,
     descuento_tipo: c.descuento_tipo,
     descuento_valor: c.descuento_valor,
@@ -48,6 +77,16 @@ function datosPDF(c: Cotizacion) {
     total_venta: c.total,
   };
 }
+
+let siguienteKey = 1;
+const nuevaFila = (tipo: TipoItemCotizacion, config: Configuracion | null): FilaItem => ({
+  key: siguienteKey++,
+  tipo,
+  descripcion: tipo === 'arena_m3' ? 'Arena' : '',
+  unidad: tipo === 'otro' ? 'unidades' : '',
+  cantidad: '',
+  precio: precioConfig(config, tipo),
+});
 
 export default function CotizacionesPage() {
   const [cotizaciones, setCotizaciones] = useState<Cotizacion[]>([]);
@@ -59,9 +98,7 @@ export default function CotizacionesPage() {
   // Formulario
   const [showModal, setShowModal] = useState(false);
   const [guardando, setGuardando] = useState(false);
-  const [tipo, setTipo] = useState(TIPOS_BLOQUE[0].value);
-  const [cantidad, setCantidad] = useState('');
-  const [precio, setPrecio] = useState('');
+  const [filas, setFilas] = useState<FilaItem[]>([]);
   const [descTipo, setDescTipo] = useState<DescuentoTipo>('ninguno');
   const [descValor, setDescValor] = useState(0);
   const [descTocado, setDescTocado] = useState(false);
@@ -86,35 +123,50 @@ export default function CotizacionesPage() {
     };
   }, []);
 
-  const cant = parseInt(cantidad) || 0;
-  const subtotal = (Math.round((parseFloat(precio) || 0) * 100) * cant) / 100;
+  // Totales del formulario (en centavos para evitar errores de redondeo)
+  const totalFila = (f: FilaItem) => Math.round(Math.round((parseFloat(f.precio) || 0) * 100) * (parseFloat(f.cantidad) || 0)) / 100;
+  const subtotal = Math.round(filas.reduce((s, f) => s + totalFila(f) * 100, 0)) / 100;
+  const bloques = filas.filter((f) => esBloque(f.tipo)).reduce((s, f) => s + (parseInt(f.cantidad) || 0), 0);
   // Mientras no se toque el descuento a mano, se sugiere el automático con más de 500 bloques.
-  const descTipoEfectivo: DescuentoTipo = descTocado ? descTipo : cant > UMBRAL_DESCUENTO_AUTOMATICO ? 'automatico' : 'ninguno';
-  const descMonto = Math.round(calcularDescuento(subtotal, cant, descTipoEfectivo, descValor) * 100) / 100;
+  const descTipoEfectivo: DescuentoTipo = descTocado ? descTipo : bloques > UMBRAL_DESCUENTO_AUTOMATICO ? 'automatico' : 'ninguno';
+  const descMonto = Math.round(calcularDescuento(subtotal, bloques, descTipoEfectivo, descValor) * 100) / 100;
   const total = Math.round((subtotal - descMonto) * 100) / 100;
 
   const abrirModal = () => {
-    setTipo(TIPOS_BLOQUE[0].value);
-    setCantidad('');
-    setPrecio(precioConfig(config, TIPOS_BLOQUE[0].value));
+    setFilas([nuevaFila('bloque_de_4"', config)]);
     setDescTipo('ninguno');
     setDescValor(0);
     setDescTocado(false);
     setShowModal(true);
   };
 
-  const cambiarTipo = (t: string) => {
-    setTipo(t);
-    const sugerido = precioConfig(config, t);
-    if (sugerido) setPrecio(sugerido);
+  const agregarFila = (tipo: TipoItemCotizacion) => {
+    if (filas.length >= MAX_ITEMS) return toast.error(`Máximo ${MAX_ITEMS} productos por cotización`);
+    setFilas((prev) => [...prev, nuevaFila(tipo, config)]);
   };
+  const cambiarFila = (key: number, cambios: Partial<FilaItem>) =>
+    setFilas((prev) => prev.map((f) => (f.key === key ? { ...f, ...cambios } : f)));
+  const cambiarTipoFila = (f: FilaItem, tipo: TipoItemCotizacion) => {
+    const sugerido = precioConfig(config, tipo);
+    cambiarFila(f.key, {
+      tipo,
+      precio: sugerido || (esBloque(f.tipo) === esBloque(tipo) ? f.precio : ''),
+      descripcion: tipo === 'arena_m3' ? f.descripcion || 'Arena' : tipo === 'otro' ? '' : f.descripcion,
+      unidad: tipo === 'otro' ? f.unidad || 'unidades' : f.unidad,
+    });
+  };
+  const quitarFila = (key: number) => setFilas((prev) => prev.filter((f) => f.key !== key));
 
   const guardar = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
     const valor = (n: string) => (form.elements.namedItem(n) as HTMLInputElement).value;
-    if (!cant || cant <= 0) return toast.error('La cantidad debe ser mayor a 0');
-    if (!(parseFloat(precio) > 0)) return toast.error('El precio debe ser mayor a 0');
+    if (filas.length === 0) return toast.error('Agregue al menos un producto');
+    for (const [i, f] of filas.entries()) {
+      if (!(parseFloat(f.cantidad) > 0)) return toast.error(`Producto ${i + 1}: la cantidad debe ser mayor a 0`);
+      if (!(parseFloat(f.precio) > 0)) return toast.error(`Producto ${i + 1}: el precio debe ser mayor a 0`);
+      if (f.tipo === 'otro' && !f.descripcion.trim()) return toast.error(`Producto ${i + 1}: escriba el nombre del producto`);
+    }
 
     setGuardando(true);
     const r = await crearCotizacionAction({
@@ -124,9 +176,13 @@ export default function CotizacionesPage() {
       identidad: valor('identidad'),
       telefono: valor('telefono'),
       direccion: valor('direccion'),
-      tipo_bloque: tipo,
-      cantidad: cant,
-      precio_unitario: parseFloat(precio),
+      items: filas.map((f) => ({
+        tipo: f.tipo,
+        descripcion: f.descripcion,
+        unidad: f.unidad,
+        cantidad: parseFloat(f.cantidad),
+        precio_unitario: parseFloat(f.precio),
+      })),
       descuento_tipo: descTipoEfectivo,
       descuento_valor: descValor,
       observaciones: valor('observaciones'),
@@ -217,8 +273,7 @@ export default function CotizacionesPage() {
                 <th className={`${thCls} text-left`}>N.°</th>
                 <th className={`${thCls} text-left`}>Fecha</th>
                 <th className={`${thCls} text-left`}>Cliente</th>
-                <th className={`${thCls} text-left`}>Producto</th>
-                <th className={`${thCls} text-right`}>Cantidad</th>
+                <th className={`${thCls} text-left`}>Productos</th>
                 <th className={`${thCls} text-right`}>Total</th>
                 <th className={`${thCls} text-center`}>Acciones</th>
               </tr>
@@ -226,13 +281,13 @@ export default function CotizacionesPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-16">
+                  <td colSpan={6} className="text-center py-16">
                     <Cargando texto="Cargando cotizaciones..." />
                   </td>
                 </tr>
               ) : filtradas.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-16 text-faint">
+                  <td colSpan={6} className="text-center py-16 text-faint">
                     <ScrollText size={32} strokeWidth={1.4} className="mx-auto mb-3 text-faint-2" />
                     {cotizaciones.length === 0 ? 'Todavía no hay cotizaciones' : 'No se encontraron cotizaciones'}
                   </td>
@@ -240,9 +295,9 @@ export default function CotizacionesPage() {
               ) : (
                 filtradas.map((c) => (
                   <tr key={c.id}>
-                    <td className="px-5 py-4 text-ink">#{c.id}</td>
-                    <td className="px-5 py-4 text-ink-soft whitespace-nowrap">{fechaCorta(c.fecha)}</td>
-                    <td className="px-5 py-4">
+                    <td className="px-5 py-4 text-ink align-top">#{c.id}</td>
+                    <td className="px-5 py-4 text-ink-soft whitespace-nowrap align-top">{fechaCorta(c.fecha)}</td>
+                    <td className="px-5 py-4 align-top">
                       <p className="text-ink font-medium">{c.cliente}</p>
                       {(c.rtn || c.telefono) && (
                         <p className="text-xs text-muted mt-0.5">
@@ -250,15 +305,18 @@ export default function CotizacionesPage() {
                         </p>
                       )}
                     </td>
-                    <td className="px-5 py-4 text-ink-soft whitespace-nowrap">{nombreBloque(c.tipo_bloque)}</td>
-                    <td className="px-5 py-4 text-right text-ink-soft">{entero(c.cantidad)}</td>
-                    <td className="px-5 py-4 text-right whitespace-nowrap">
+                    <td className="px-5 py-4 text-sm text-ink-soft align-top">
+                      {c.items.map((i, n) => (
+                        <p key={n} className="whitespace-nowrap">{textoLinea(i)}</p>
+                      ))}
+                    </td>
+                    <td className="px-5 py-4 text-right whitespace-nowrap align-top">
                       <span className="font-medium text-ink">{dinero(c.total)}</span>
                       {c.descuento_monto > 0 && (
                         <p className="text-[11px] text-safety-deep mt-0.5">−{dinero(c.descuento_monto)} desc.</p>
                       )}
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-5 py-4 align-top">
                       <div className="flex justify-center gap-1.5">
                         <button
                           onClick={() => generateInvoicePDF(datosPDF(c))}
@@ -297,7 +355,7 @@ export default function CotizacionesPage() {
       {/* ========== MODAL NUEVA COTIZACIÓN ========== */}
       {showModal && (
         <div className="modal-backdrop fixed inset-0 bg-graphite/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white w-full max-w-2xl max-h-[92vh] overflow-y-auto">
+          <div className="bg-white w-full max-w-3xl max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between px-8 pt-8 pb-4">
               <div>
                 <h3 className="font-display text-2xl text-ink">Nueva cotización</h3>
@@ -340,48 +398,127 @@ export default function CotizacionesPage() {
                 </div>
               </div>
 
-              {/* Producto */}
-              <div className="space-y-4 pt-5 border-t border-brand-line">
-                <h4 className="text-sm font-semibold text-ink">Producto</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className={labelCls}>Tipo de bloque *</label>
-                    <select value={tipo} onChange={(e) => cambiarTipo(e.target.value)} className={inputCls}>
-                      {TIPOS_BLOQUE.map((t) => (
-                        <option key={t.value} value={t.value}>
-                          {t.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className={labelCls}>Cantidad *</label>
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      required
-                      value={cantidad}
-                      onChange={(e) => setCantidad(e.target.value)}
-                      className={inputCls}
-                      placeholder="Ej: 1000"
-                    />
-                  </div>
-                  <div>
-                    <label className={labelCls}>Precio unit. (L.) *</label>
-                    <input
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      required
-                      value={precio}
-                      onChange={(e) => setPrecio(e.target.value)}
-                      className={inputCls}
-                      placeholder="Ej: 20.00"
-                    />
+              {/* Productos */}
+              <div className="space-y-3 pt-5 border-t border-brand-line">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-semibold text-ink">Productos</h4>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => agregarFila('bloque_de_4"')} className="btn btn-secondary px-3 py-1.5 text-xs">
+                      <IconoBloque size={14} /> Agregar bloque
+                    </button>
+                    <button type="button" onClick={() => agregarFila('arena_m3')} className="btn btn-secondary px-3 py-1.5 text-xs">
+                      <Shovel size={14} /> Agregar arena
+                    </button>
+                    <button type="button" onClick={() => agregarFila('otro')} className="btn btn-secondary px-3 py-1.5 text-xs">
+                      <Package size={14} /> Otro producto
+                    </button>
                   </div>
                 </div>
 
+                {filas.length === 0 && (
+                  <p className="text-sm text-faint text-center py-6 rounded-2xl bg-white/50 border border-white/70">
+                    Agregue un producto con los botones de arriba.
+                  </p>
+                )}
+
+                {filas.map((f, i) => (
+                  <div key={f.key} className="rounded-2xl bg-white/55 border border-white/80 p-3.5">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-semibold text-muted">Producto {i + 1}</span>
+                      <button
+                        type="button"
+                        onClick={() => quitarFila(f.key)}
+                        className="btn-icon btn-icon-danger p-1"
+                        title="Quitar producto"
+                        aria-label={`Quitar producto ${i + 1}`}
+                      >
+                        <X size={14} strokeWidth={2} />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-12 gap-3 items-end">
+                      <div className="col-span-2 sm:col-span-4">
+                        <label className={labelCls}>Producto</label>
+                        <select
+                          value={f.tipo}
+                          onChange={(e) => cambiarTipoFila(f, e.target.value as TipoItemCotizacion)}
+                          className={inputCls}
+                        >
+                          {OPCIONES_PRODUCTO.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="col-span-1 sm:col-span-2">
+                        <label className={labelCls}>Cantidad{f.tipo === 'arena_m3' ? ' (m³)' : ''}</label>
+                        <input
+                          type="number"
+                          min={esBloque(f.tipo) ? '1' : '0.01'}
+                          step={esBloque(f.tipo) ? '1' : '0.01'}
+                          value={f.cantidad}
+                          onChange={(e) => cambiarFila(f.key, { cantidad: e.target.value })}
+                          className={inputCls}
+                          placeholder={esBloque(f.tipo) ? '1000' : '1'}
+                        />
+                      </div>
+                      <div className="col-span-1 sm:col-span-3">
+                        <label className={labelCls}>Precio unit. (L.)</label>
+                        <input
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          value={f.precio}
+                          onChange={(e) => cambiarFila(f.key, { precio: e.target.value })}
+                          className={inputCls}
+                          placeholder="0.00"
+                        />
+                      </div>
+                      <div className="col-span-2 sm:col-span-3 text-right sm:pb-2.5">
+                        <p className="text-[11px] text-muted">Total</p>
+                        <p className="font-semibold text-ink tabular-nums">{dinero(totalFila(f))}</p>
+                      </div>
+
+                      {f.tipo === 'arena_m3' && (
+                        <div className="col-span-2 sm:col-span-12">
+                          <label className={labelCls}>Descripción (opcional)</label>
+                          <input
+                            value={f.descripcion}
+                            onChange={(e) => cambiarFila(f.key, { descripcion: e.target.value })}
+                            className={inputCls}
+                            placeholder="Ej: Arena de río, arena lavada"
+                          />
+                        </div>
+                      )}
+                      {f.tipo === 'otro' && (
+                        <>
+                          <div className="col-span-2 sm:col-span-8">
+                            <label className={labelCls}>Nombre del producto *</label>
+                            <input
+                              value={f.descripcion}
+                              onChange={(e) => cambiarFila(f.key, { descripcion: e.target.value })}
+                              className={inputCls}
+                              placeholder="Ej: Grava, cemento, transporte"
+                            />
+                          </div>
+                          <div className="col-span-2 sm:col-span-4">
+                            <label className={labelCls}>Unidad</label>
+                            <input
+                              value={f.unidad}
+                              onChange={(e) => cambiarFila(f.key, { unidad: e.target.value })}
+                              className={inputCls}
+                              placeholder="Ej: bolsas, viajes, m³"
+                            />
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Descuento y total */}
+              <div className="space-y-3">
                 <div>
                   <label className={labelCls}>Descuento</label>
                   <select
@@ -414,7 +551,9 @@ export default function CotizacionesPage() {
 
                 <div className="rounded-2xl bg-white/60 border border-white/80 divide-y divide-brand-line text-sm">
                   <div className="flex justify-between px-4 py-2.5">
-                    <span className="text-muted">Subtotal</span>
+                    <span className="text-muted">
+                      Subtotal{bloques > 0 ? ` · ${entero(bloques)} bloques` : ''}
+                    </span>
                     <span className="text-ink">{dinero(subtotal)}</span>
                   </div>
                   {descMonto > 0 && (
@@ -457,7 +596,7 @@ export default function CotizacionesPage() {
               <div>
                 <h3 className="font-display text-2xl text-ink">Eliminar cotización #{aEliminar.id}</h3>
                 <p className="text-sm text-muted mt-1">
-                  {aEliminar.cliente} — {entero(aEliminar.cantidad)} × {nombreBloque(aEliminar.tipo_bloque)} · {dinero(aEliminar.total)}
+                  {aEliminar.cliente} · {dinero(aEliminar.total)}
                 </p>
               </div>
             </div>
