@@ -134,7 +134,7 @@ export default function GastosPage() {
           </div>
           <button
             onClick={() => setShowModal(true)}
-            className="btn btn-primary flex items-center gap-2 px-5 py-2.5 text-sm tracking-wide"
+            className="btn btn-primary fab-movil flex items-center gap-2 px-5 py-2.5 text-sm tracking-wide"
           >
             <Plus size={16} />
             Nuevo Gasto
@@ -143,7 +143,7 @@ export default function GastosPage() {
       </div>
 
       {/* Filtros */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-6">
+      <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-6">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 pointer-events-none -translate-y-1/2 text-faint-2" size={16} strokeWidth={1.6} />
           <input
@@ -175,7 +175,7 @@ export default function GastosPage() {
       {/* Tabla */}
       <div className="panel">
         <div className="overflow-x-auto">
-          <table className="table-industrial w-full">
+          <table className="table-industrial tabla-tarjetas w-full">
             <thead>
               <tr className="border-b border-brand-line">
                 <th className="px-5 py-3.5 text-left text-[11px] font-medium text-muted tracking-normal">Fecha</th>
@@ -203,19 +203,19 @@ export default function GastosPage() {
               ) : (
                 gastosFiltrados.map((gasto: any) => (
                   <tr key={gasto.id} className="hover:bg-concrete-50 transition-colors">
-                    <td className="px-5 py-4 text-muted text-sm">
+                    <td data-label="Fecha" className="px-5 py-4 text-muted text-sm">
                       {gasto.fecha ? new Date(gasto.fecha).toLocaleDateString('es-HN') : ''}
                     </td>
-                    <td className="px-5 py-4 text-ink">{gasto.descripcion}</td>
-                    <td className="px-5 py-4">
+                    <td data-celda="titulo" className="px-5 py-4 text-ink order-first">{gasto.descripcion}</td>
+                    <td data-label="Categoría" className="px-5 py-4">
                       <span className="text-xs text-muted uppercase tracking-wide">
                         {gasto.categoria}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-right font-medium text-ink">
+                    <td data-label="Monto" className="px-5 py-4 text-right font-medium text-ink">
                       L. {Number(gasto.monto).toFixed(2)}
                     </td>
-                    <td className="px-5 py-4 text-center">
+                    <td data-celda="acciones" className="px-5 py-4 text-center">
                       <button
                         onClick={() => abrirModalEliminar(gasto)}
                         className="btn-icon btn-icon-danger p-1.5"
@@ -269,7 +269,7 @@ export default function GastosPage() {
                   <label className="block text-xs font-medium text-muted tracking-normal mb-1.5">Monto (L.) *</label>
                   <input
                     name="monto"
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.01"
                     min="0.01"
                     required

@@ -273,7 +273,7 @@ export default function PedidosPage() {
           )}
           <button
             onClick={() => setShowModal(true)}
-            className="btn btn-primary flex items-center gap-2 px-5 py-2.5 text-sm tracking-wide"
+            className="btn btn-primary fab-movil flex items-center gap-2 px-5 py-2.5 text-sm tracking-wide"
           >
             <Plus size={16} /> Nuevo Pedido
           </button>
@@ -308,7 +308,7 @@ export default function PedidosPage() {
       {/* Tabla */}
       <div className="panel">
         <div className="overflow-x-auto">
-          <table className="table-industrial w-full">
+          <table className="table-industrial tabla-tarjetas w-full">
             <thead>
               <tr className="border-b border-brand-line">
                 <th className="px-5 py-3.5 text-left text-[11px] font-medium text-muted tracking-normal">ID</th>
@@ -343,28 +343,30 @@ export default function PedidosPage() {
                   const pDescuento = calcularDescuento(pSubtotal, p.cantidad, p.descuento_tipo || 'ninguno', Number(p.descuento_valor) || 0);
                   return (
                   <tr key={p.id} className="hover:bg-concrete-50 transition-colors">
-                    <td className="px-5 py-4 text-ink">#{p.id}</td>
-                    <td className="px-5 py-4 text-ink">{p.cliente}</td>
-                    <td className="px-5 py-4 text-ink-soft">{p.producto}</td>
-                    <td className="px-5 py-4 text-right text-ink-soft">{p.cantidad.toLocaleString()}</td>
-                    <td className="px-5 py-4 text-right text-ink-soft">L. {Number(p.precio_unitario).toFixed(2)}</td>
-                    <td className="px-5 py-4 text-right font-medium text-ink">
-                      L. {(pSubtotal - pDescuento).toFixed(2)}
-                      {pDescuento > 0 && (
-                        <p className="text-[11px] font-normal text-safety-deep mt-0.5">−L. {pDescuento.toFixed(2)} desc.</p>
-                      )}
+                    <td data-label="ID" className="px-5 py-4 text-ink">#{p.id}</td>
+                    <td data-celda="titulo" className="px-5 py-4 text-ink order-first">{p.cliente}</td>
+                    <td data-label="Producto" className="px-5 py-4 text-ink-soft">{p.producto}</td>
+                    <td data-label="Cantidad" className="px-5 py-4 text-right text-ink-soft">{p.cantidad.toLocaleString()}</td>
+                    <td data-label="Precio" className="px-5 py-4 text-right text-ink-soft">L. {Number(p.precio_unitario).toFixed(2)}</td>
+                    <td data-label="Total" className="px-5 py-4 text-right font-medium text-ink">
+                      <div>
+                        L. {(pSubtotal - pDescuento).toFixed(2)}
+                        {pDescuento > 0 && (
+                          <p className="text-[11px] font-normal text-safety-deep mt-0.5">−L. {pDescuento.toFixed(2)} desc.</p>
+                        )}
+                      </div>
                     </td>
-                    <td className="px-5 py-4 text-center">
+                    <td data-label="Estado" className="px-5 py-4 text-center">
                       <span className="badge badge-pending">
                         {p.estado}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-center">
+                    <td data-label="Pago" className="px-5 py-4 text-center">
                       <span className={`badge ${getEstadoColor(p.estado_pago || 'Pendiente')}`}>
                         {p.estado_pago || 'Pendiente'}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-center">
+                    <td data-celda="acciones" className="px-5 py-4 text-center">
                       <div className="flex justify-center gap-1">
                         <button
                           onClick={() => abrirModalDespacho(p)}
@@ -445,7 +447,7 @@ export default function PedidosPage() {
                   <label className="block text-xs font-medium text-muted tracking-normal mb-1.5">Cantidad *</label>
                   <input
                     name="cantidad"
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="1"
                     value={npCantidad}
                     onChange={(e) => setNpCantidad(parseInt(e.target.value) || 0)}
@@ -456,7 +458,7 @@ export default function PedidosPage() {
                   <label className="block text-xs font-medium text-muted tracking-normal mb-1.5">Precio Unit. (L.) *</label>
                   <input
                     name="precio"
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.01"
                     min="0.01"
                     value={npPrecio}
@@ -493,7 +495,7 @@ export default function PedidosPage() {
                       {npDescuentoTipo === 'porcentaje' ? 'Porcentaje de descuento (%)' : 'Monto de descuento (L.)'}
                     </label>
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       step="0.01"
                       min="0"
                       max={npDescuentoTipo === 'porcentaje' ? 100 : undefined}
@@ -542,7 +544,7 @@ export default function PedidosPage() {
                   <label className="block text-xs font-medium text-muted tracking-normal mb-1.5">Monto del Anticipo (L.)</label>
                   <input
                     name="anticipo"
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.01"
                     min="0.01"
                     defaultValue="0"
@@ -616,7 +618,7 @@ export default function PedidosPage() {
                     {despDescuentoTipo === 'porcentaje' ? 'Porcentaje de descuento (%)' : 'Monto de descuento (L.)'}
                   </label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     step="0.01"
                     min="0"
                     max={despDescuentoTipo === 'porcentaje' ? 100 : undefined}

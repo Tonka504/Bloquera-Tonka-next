@@ -114,7 +114,7 @@ export default function FacturasPage() {
       </div>
 
       {/* Barra de búsqueda, rango de fechas y filtros */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-6">
+      <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-6">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 pointer-events-none -translate-y-1/2 text-faint-2" size={16} strokeWidth={1.6} />
           <input
@@ -132,21 +132,23 @@ export default function FacturasPage() {
           onFechaDesde={setFechaDesde}
           onFechaHasta={setFechaHasta}
         />
-        <button
-          onClick={() => setMostrarFiltros(!mostrarFiltros)}
-          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl transition-all border ${
-            mostrarFiltros ? 'chip-active' : 'chip'
-          }`}
-        >
-          <Filter size={15} strokeWidth={1.6} />
-          Filtros
-        </button>
-        <button
-          onClick={aplicarFiltros}
-          className="btn btn-primary px-5 py-2.5 text-sm"
-        >
-          Buscar
-        </button>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-3">
+          <button
+            onClick={() => setMostrarFiltros(!mostrarFiltros)}
+            className={`flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl transition-all border ${
+              mostrarFiltros ? 'chip-active' : 'chip'
+            }`}
+          >
+            <Filter size={15} strokeWidth={1.6} />
+            Filtros
+          </button>
+          <button
+            onClick={aplicarFiltros}
+            className="btn btn-primary px-5 py-2.5 text-sm"
+          >
+            Buscar
+          </button>
+        </div>
       </div>
 
       {/* Panel de filtros avanzados */}
@@ -182,7 +184,7 @@ export default function FacturasPage() {
       {/* Tabla */}
       <div className="panel">
         <div className="overflow-x-auto">
-          <table className="table-industrial w-full">
+          <table className="table-industrial tabla-tarjetas w-full">
             <thead>
               <tr className="border-b border-brand-line">
                 <th className="px-5 py-3.5 text-left text-[11px] font-medium text-muted tracking-normal">N° Factura</th>
@@ -213,31 +215,33 @@ export default function FacturasPage() {
               ) : (
                 facturasPagina.map((f: any) => (
                   <tr key={f.num_factura} className="hover:bg-concrete-50 transition-colors">
-                    <td className="px-5 py-4 text-ink">#{f.num_factura}</td>
-                    <td className="px-5 py-4 text-muted text-sm">
+                    <td data-label="N.° factura" className="px-5 py-4 text-ink">#{f.num_factura}</td>
+                    <td data-label="Fecha" className="px-5 py-4 text-muted text-sm">
                       {f.fecha_despacho ? new Date(f.fecha_despacho).toLocaleDateString('es-HN') : ''}
                     </td>
-                    <td className="px-5 py-4 text-ink">
+                    <td data-celda="titulo" className="px-5 py-4 text-ink order-first">
                       <div>
-                        <p>{f.cliente}</p>
+                        <p className="font-medium md:font-normal">{f.cliente}</p>
                         {f.rtn && <p className="text-xs text-muted mt-0.5">RTN: {f.rtn}</p>}
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-ink-soft text-sm">{f.producto}</td>
-                    <td className="px-5 py-4 text-right font-medium text-ink">
-                      L. {Number(f.total_venta).toFixed(2)}
-                      {Number(f.descuento_monto) > 0 && (
-                        <p className="text-[11px] font-normal text-safety-deep mt-0.5">−L. {Number(f.descuento_monto).toFixed(2)} desc.</p>
-                      )}
+                    <td data-label="Producto" className="px-5 py-4 text-ink-soft text-sm">{f.producto}</td>
+                    <td data-label="Total" className="px-5 py-4 text-right font-medium text-ink">
+                      <div>
+                        L. {Number(f.total_venta).toFixed(2)}
+                        {Number(f.descuento_monto) > 0 && (
+                          <p className="text-[11px] font-normal text-safety-deep mt-0.5">−L. {Number(f.descuento_monto).toFixed(2)} desc.</p>
+                        )}
+                      </div>
                     </td>
-                    <td className="px-5 py-4 text-right">
+                    <td data-label="Saldo" className="px-5 py-4 text-right">
                       {Number(f.saldo_pendiente) > 0 ? (
                         <span className="text-safety-deep font-medium">L. {Number(f.saldo_pendiente).toFixed(2)}</span>
                       ) : (
                         <span className="text-ok-deep text-sm">Pagado</span>
                       )}
                     </td>
-                    <td className="px-5 py-4 text-center">
+                    <td data-label="Estado" className="px-5 py-4 text-center">
                       <select
                         value={f.estado}
                         onChange={(e) => cambiarEstado(f.num_factura, e.target.value)}
@@ -248,7 +252,7 @@ export default function FacturasPage() {
                         <option value="Pendiente">Pendiente</option>
                       </select>
                     </td>
-                    <td className="px-5 py-4 text-center whitespace-nowrap">
+                    <td data-celda="acciones" className="px-5 py-4 text-center whitespace-nowrap">
                       <button
                         onClick={() => descargarPDF(f)}
                         className="btn-icon p-1.5"

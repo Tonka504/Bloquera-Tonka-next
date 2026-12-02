@@ -31,6 +31,14 @@ const menuItems = [
   { href: '/dashboard/reportes', label: 'Reportes', icon: ChartColumn },
 ];
 
+// Accesos de la barra inferior del teléfono (el resto queda en "Más", que abre el menú).
+const barraInferior = [
+  { href: '/dashboard', label: 'Inicio', icon: LayoutDashboard },
+  { href: '/dashboard/cotizaciones', label: 'Cotizar', icon: ScrollText },
+  { href: '/dashboard/seguimiento', label: 'Seguimiento', icon: Truck },
+  { href: '/dashboard/facturas', label: 'Facturas', icon: ReceiptText },
+];
+
 // Rutas que no están en el menú pero sí necesitan título en el encabezado.
 const otrasRutas = [{ href: '/dashboard/config', label: 'Configuración', icon: Cog }];
 
@@ -51,6 +59,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [pathname]);
 
   const actual = [...menuItems, ...otrasRutas].find((item) => esRutaActiva(pathname, item.href)) || menuItems[0];
+  // "Más" queda marcado cuando la pantalla actual no está en la barra inferior.
+  const enBarra = barraInferior.some((item) => esRutaActiva(pathname, item.href));
 
   return (
     <div className="flex min-h-screen">
@@ -162,7 +172,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div className="flex-1 flex flex-col min-w-0">
 
         {/* Encabezado superior de vidrio */}
-        <header className="sticky top-0 z-30 px-3 sm:px-4 lg:pl-2 lg:pr-6 pt-3 lg:pt-4">
+        <header className="sticky top-0 z-30 px-3 sm:px-4 lg:pl-2 lg:pr-6 pt-[max(0.75rem,env(safe-area-inset-top))] lg:pt-4">
           <div className="glass rounded-[20px] h-14 lg:h-16 px-3 sm:px-5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               {/* Botón hamburguesa (solo móvil) */}
@@ -194,12 +204,60 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </header>
 
         {/* Contenido (con transición suave entre pantallas) */}
-        <main className="flex-1">
+        {/* En el teléfono se deja espacio abajo para la barra de navegación */}
+        <main className="flex-1 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-0">
           <div key={pathname} className="page-enter">
             {children}
           </div>
         </main>
       </div>
+
+      {/* Barra de navegación inferior (solo teléfono / tableta) */}
+      <nav
+        aria-label="Navegación principal"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pointer-events-none"
+      >
+        <div className="glass-strong pointer-events-auto mx-auto max-w-md rounded-[22px] px-1.5 py-1.5 grid grid-cols-5">
+          {barraInferior.map((item) => {
+            const Icon = item.icon;
+            const activo = esRutaActiva(pathname, item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={activo ? 'page' : undefined}
+                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl text-[10.5px] font-semibold transition-colors ${
+                  activo ? 'text-safety-deep' : 'text-muted active:bg-white/70'
+                }`}
+              >
+                <span
+                  className={`flex items-center justify-center w-10 h-7 rounded-full transition-all duration-200 ${
+                    activo ? 'bg-linear-to-br from-[#ffa257] to-[#e0631c] text-white shadow-[0_6px_14px_-6px_rgba(242,118,43,.8)]' : ''
+                  }`}
+                >
+                  <Icon size={18} strokeWidth={1.9} />
+                </span>
+                {item.label}
+              </Link>
+            );
+          })}
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl text-[10.5px] font-semibold transition-colors ${
+              !enBarra ? 'text-safety-deep' : 'text-muted active:bg-white/70'
+            }`}
+          >
+            <span
+              className={`flex items-center justify-center w-10 h-7 rounded-full transition-all duration-200 ${
+                !enBarra ? 'bg-linear-to-br from-[#ffa257] to-[#e0631c] text-white shadow-[0_6px_14px_-6px_rgba(242,118,43,.8)]' : ''
+              }`}
+            >
+              <Menu size={18} strokeWidth={1.9} />
+            </span>
+            Más
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }
