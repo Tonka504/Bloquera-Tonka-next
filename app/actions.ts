@@ -2019,3 +2019,136 @@ export async function eliminarPedidoSeguimientoAction(
     return { success: false, message: 'Error al eliminar el pedido' };
   }
 }
+
+// ============================================================
+// COTIZACIONES (sql/2026-12-02_cotizaciones.sql)
+// ============================================================
+// Independientes de los pedidos: no tocan inventario, ventas ni facturas.
+// Una cotización lleva los datos del cliente (nombre, RTN, identidad, teléfono,
+// dirección), un tipo de bloque, cantidad, precio y descuento opcional.
+
+export type Cotizacion = {
+  id: number;
+  fecha: string; // YYYY-MM-DD
+  cliente: string;
+  rtn: string;
+  identidad: string;
+  telefono: string;
+  direccion: string;
+  tipo_bloque: string;
+  cantidad: number;
+  precio_unitario: number;
+  subtotal: number;
+  descuento_tipo: DescuentoTipo;
+  descuento_valor: number;
+  descuento_monto: number;
+  total: number;
+  observaciones: string;
+};
+
+const TIPOS_DESCUENTO: DescuentoTipo[] = ['ninguno', 'no_aplica', 'automatico', 'porcentaje', 'monto'];
+const MENSAJE_SIN_TABLA_COTIZACIONES =
+  'Falta activar Cotizaciones en la base de datos (ejecute sql/2026-12-02_cotizaciones.sql en Neon).';
+
+function mapCotizacion(r: any): Cotizacion {
+  return {
+    id: Number(r.id),
+    fecha: r.fecha,
+    cliente: r.cliente,
+    rtn: r.rtn || '',
+    identidad: r.identidad || '',
+    telefono: r.telefono || '',
+    direccion: r.direccion || '',
+    tipo_bloque: r.tipo_bloque,
+    cantidad: Number(r.cantidad),
+    precio_unitario: Number(r.precio_unitario),
+    subtotal: Number(r.subtotal),
+    descuento_tipo: (r.descuento_tipo || 'ninguno') as DescuentoTipo,
+    descuento_valor: Number(r.descuento_valor) || 0,
+    descuento_monto: Number(r.descuento_monto) || 0,
+    total: Number(r.total),
+    observaciones: r.observaciones || '',
+  };
+}
+
+const columnasCotizacion = () => sql`
+  id, TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha, cliente, rtn, identidad, telefono, direccion,
+  tipo_bloque, cantidad, precio_unitario, subtotal, descuento_tipo, descuento_valor,
+  descuento_monto, total, observaciones
+`;
+
+export async function getCotizaciones(): Promise<ServerResult<Cotizacion[]>> {
+  try {
+    const rows = await sql`SELECT ${columnasCotizacion()} FROM cotizaciones ORDER BY id DESC`;
+    return { success: true, data: (rows as any[]).map(mapCotizacion) };
+  } catch (error: any) {
+    if (error?.code === '42P01') return { success: false, message: MENSAJE_SIN_TABLA_COTIZACIONES };
+    console.error('Error en getCotizaciones:', error);
+    return { success: false, message: 'Error al cargar las cotizaciones' };
+  }
+}
+
+export async function crearCotizacionAction(c: {
+  fecha: string;
+  cliente: string;
+  rtn?: string;
+  identidad?: string;
+  telefono?: string;
+  direccion?: string;
+  tipo_bloque: string;
+  cantidad: number;
+  precio_unitario: number;
+  descuento_tipo: DescuentoTipo;
+  descuento_valor: number;
+  observaciones?: string;
+}): Promise<ServerResult<Cotizacion>> {
+  const cliente = String(c.cliente || '').trim();
+  const cantidad = Number(c.cantidad);
+  const precioCentavos = aCentavos(c.precio_unitario);
+
+  if (!cliente) return { success: false, message: 'El nombre del cliente es obligatorio' };
+  if (!esFechaValida(c.fecha)) return { success: false, message: 'La fecha no es válida' };
+  if (!TIPOS_BLOQUE.includes(c.tipo_bloque)) return { success: false, message: 'Tipo de bloque inválido' };
+  if (!Number.isInteger(cantidad) || cantidad <= 0) return { success: false, message: 'La cantidad debe ser mayor a 0' };
+  if (!Number.isFinite(Number(c.precio_unitario)) || precioCentavos <= 0) {
+    return { success: false, message: 'El precio debe ser mayor a 0' };
+  }
+  const descuentoTipo: DescuentoTipo = TIPOS_DESCUENTO.includes(c.descuento_tipo) ? c.descuento_tipo : 'ninguno';
+  const descuentoValor = Math.max(Number(c.descuento_valor) || 0, 0);
+
+  const subtotal = (precioCentavos * cantidad) / 100;
+  const descuentoMonto = aCentavos(calcularDescuento(subtotal, cantidad, descuentoTipo, descuentoValor)) / 100;
+  const total = (aCentavos(subtotal) - aCentavos(descuentoMonto)) / 100;
+  const texto = (v?: string) => String(v || '').trim();
+
+  try {
+    const rows = await sql`
+      INSERT INTO cotizaciones
+        (fecha, cliente, rtn, identidad, telefono, direccion, tipo_bloque, cantidad, precio_unitario,
+         subtotal, descuento_tipo, descuento_valor, descuento_monto, total, observaciones)
+      VALUES (
+        ${c.fecha}, ${cliente}, ${texto(c.rtn)}, ${texto(c.identidad)}, ${texto(c.telefono)}, ${texto(c.direccion)},
+        ${c.tipo_bloque}, ${cantidad}, ${precioCentavos / 100}, ${subtotal}, ${descuentoTipo}, ${descuentoValor},
+        ${descuentoMonto}, ${total}, ${texto(c.observaciones)}
+      )
+      RETURNING ${columnasCotizacion()}
+    `;
+    return { success: true, data: mapCotizacion(rows[0]) };
+  } catch (error: any) {
+    if (error?.code === '42P01') return { success: false, message: MENSAJE_SIN_TABLA_COTIZACIONES };
+    console.error('Error en crearCotizacionAction:', error);
+    return { success: false, message: 'Error al guardar la cotización' };
+  }
+}
+
+export async function eliminarCotizacionAction(id: number): Promise<ServerResult> {
+  if (!Number.isInteger(id) || id <= 0) return { success: false, message: 'Número de cotización inválido' };
+  try {
+    const rows = await sql`DELETE FROM cotizaciones WHERE id = ${id} RETURNING id`;
+    if (rows.length === 0) return { success: false, message: 'Cotización no encontrada' };
+    return { success: true };
+  } catch (error) {
+    console.error('Error en eliminarCotizacionAction:', error);
+    return { success: false, message: 'Error al eliminar la cotización' };
+  }
+}

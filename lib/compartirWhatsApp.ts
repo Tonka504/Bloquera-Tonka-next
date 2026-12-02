@@ -55,6 +55,9 @@ export async function compartirPorWhatsApp(datos: any): Promise<'compartido' | '
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
+  // Si se conoce el teléfono del cliente se abre directamente su chat (8 dígitos = número de Honduras).
+  const tel = String(datos.telefono || '').replace(/\D/g, '');
+  const destino = tel.length === 8 ? `504${tel}` : tel;
+  window.open(`https://wa.me/${destino}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
   return 'descargado';
 }
