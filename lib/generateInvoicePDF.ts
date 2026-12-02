@@ -175,8 +175,48 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
   const subtotal = Number(factura.subtotal) || totalVenta + descuentoMonto;
   const cantidad = Number(factura.cantidad) || 0;
 
-  const medidaMatch = String(factura.producto || '').match(/(\d+(?:\.\d+)?)/);
-  const medida = medidaMatch ? `${medidaMatch[1]}"` : null;
+  const medidaDe = (texto: string) => {
+    const m = String(texto || '').match(/(\d+(?:\.\d+)?)/);
+    return m ? `${m[1]}"` : null;
+  };
+  const medida = medidaDe(factura.producto);
+
+  // Líneas de la tabla de detalle. Las cotizaciones pueden traer varios productos en
+  // `items` (bloques, arena u otros); facturas y pedidos traen uno solo (producto/cantidad).
+  type Linea = { titulo: string; detalle: string[]; cantidad: number; unidad: string; precio: number; total: number };
+  type ItemDoc = { tipo?: string; descripcion?: string; unidad?: string; cantidad?: number; precio_unitario?: number; total?: number };
+  const itemsDoc: ItemDoc[] = Array.isArray(factura.items) ? factura.items : [];
+  const lineas: Linea[] =
+    itemsDoc.length > 0
+      ? itemsDoc.map((it) => {
+          const precio = Number(it.precio_unitario) || 0;
+          const cant = Number(it.cantidad) || 0;
+          const total = Number(it.total) || Math.round(precio * cant * 100) / 100;
+          if (String(it.tipo || '').startsWith('bloque_de_')) {
+            const m = medidaDe(it.tipo);
+            const detalle =
+              itemsDoc.length === 1
+                ? [m ? `Medida: ${m}` : '', 'Resistencia y calidad garantizada.', 'Ideal para todo tipo de construcción.'].filter(Boolean)
+                : ['Resistencia y calidad garantizada.'];
+            return { titulo: itemsDoc.length === 1 ? 'BLOQUE DE CONCRETO' : `BLOQUE DE CONCRETO ${m || ''}`.trim(), detalle, cantidad: cant, unidad: 'BLOQUES', precio, total };
+          }
+          if (it.tipo === 'arena_m3') {
+            return { titulo: String(it.descripcion || 'Arena').toUpperCase(), detalle: ['Material para construcción.'], cantidad: cant, unidad: 'M³', precio, total };
+          }
+          return { titulo: String(it.descripcion || 'Producto').toUpperCase(), detalle: [], cantidad: cant, unidad: String(it.unidad || 'unidades').toUpperCase(), precio, total };
+        })
+      : [
+          {
+            titulo: 'BLOQUE DE CONCRETO',
+            detalle: [medida ? `Medida: ${medida}` : '', 'Resistencia y calidad garantizada.', 'Ideal para todo tipo de construcción.'].filter(Boolean),
+            cantidad,
+            unidad: 'BLOQUES',
+            precio: precioUnitario,
+            total: subtotal,
+          },
+        ];
+  const fmtCantidad = (n: number) =>
+    n.toLocaleString('en-US', { maximumFractionDigits: Number.isInteger(n) ? 0 : 2 });
 
   // ============================================================
   // ENCABEZADO — logo/marca a la izquierda, panel diagonal a la derecha
@@ -317,7 +357,6 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
   const x4 = pageWidth - marginX;
 
   const hHead = 9;
-  const rowH = 27;
 
   doc.setFillColor(...INK);
   doc.rect(x0, y, contentW, hHead, 'F');
@@ -330,49 +369,100 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
   doc.text('TOTAL', (x3 + x4) / 2, y + hHead / 2 + 1.3, { align: 'center' });
 
   const bodyY = y + hHead;
-  doc.setDrawColor(...INK);
-  doc.setLineWidth(0.5);
-  doc.rect(x0, y, contentW, hHead + rowH, 'S');
-  doc.setDrawColor(...LINE);
-  doc.setLineWidth(0.3);
-  [x1, x2, x3].forEach((xLine) => doc.line(xLine, y, xLine, bodyY + rowH));
 
-  let ty = bodyY + 8;
-  doc.setFont('times', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(...TEXT);
-  doc.text('BLOQUE DE CONCRETO', x0 + 4, ty);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.3);
-  doc.setTextColor(...MUTED);
-  if (medida) {
-    ty += 5.3;
-    doc.text(`Medida: ${medida}`, x0 + 4, ty);
+  if (lineas.length === 1) {
+    // --- Un solo producto: diseño original de la plantilla (fila alta) ---
+    const linea = lineas[0];
+    const rowH = 27;
+    doc.setDrawColor(...INK);
+    doc.setLineWidth(0.5);
+    doc.rect(x0, y, contentW, hHead + rowH, 'S');
+    doc.setDrawColor(...LINE);
+    doc.setLineWidth(0.3);
+    [x1, x2, x3].forEach((xLine) => doc.line(xLine, y, xLine, bodyY + rowH));
+
+    let ty = bodyY + 8;
+    doc.setFont('times', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(...TEXT);
+    doc.text(linea.titulo, x0 + 4, ty);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.3);
+    doc.setTextColor(...MUTED);
+    linea.detalle.forEach((d, i) => {
+      ty += i === 0 ? 5.3 : 4.8;
+      doc.text(d, x0 + 4, ty);
+    });
+
+    const midBody = bodyY + rowH / 2;
+    doc.setFont('times', 'bold');
+    doc.setFontSize(19);
+    doc.setTextColor(...TEXT);
+    doc.text(fmtCantidad(linea.cantidad), (x1 + x2) / 2, midBody, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(...MUTED);
+    doc.text(linea.unidad, (x1 + x2) / 2, midBody + 6, { align: 'center' });
+
+    doc.setFont('times', 'bold');
+    doc.setFontSize(12);
+    doc.setTextColor(...TEXT);
+    doc.text(`L ${fmt(linea.precio)}`, (x2 + x3) / 2, midBody + 1.5, { align: 'center' });
+    doc.text(`L ${fmt(linea.total)}`, (x3 + x4) / 2, midBody + 1.5, { align: 'center' });
+
+    y = bodyY + rowH + 7;
+  } else {
+    // --- Varios productos: una fila por producto, más compactas si son muchas ---
+    const rowH = lineas.length <= 3 ? 16 : lineas.length <= 5 ? 13 : 11;
+    const altoCuerpo = rowH * lineas.length;
+    doc.setDrawColor(...INK);
+    doc.setLineWidth(0.5);
+    doc.rect(x0, y, contentW, hHead + altoCuerpo, 'S');
+    doc.setDrawColor(...LINE);
+    doc.setLineWidth(0.3);
+    [x1, x2, x3].forEach((xLine) => doc.line(xLine, y, xLine, bodyY + altoCuerpo));
+
+    lineas.forEach((linea, i) => {
+      const top = bodyY + i * rowH;
+      if (i > 0) {
+        doc.setDrawColor(...LINE);
+        doc.setLineWidth(0.3);
+        doc.line(x0, top, x4, top);
+      }
+      const mid = top + rowH / 2;
+      const conDetalle = rowH >= 13 && linea.detalle.length > 0;
+
+      doc.setFont('times', 'bold');
+      doc.setFontSize(10.5);
+      doc.setTextColor(...TEXT);
+      doc.text(linea.titulo, x0 + 4, conDetalle ? mid - 1 : mid + 1.3, { maxWidth: colDescW - 6 });
+      if (conDetalle) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.8);
+        doc.setTextColor(...MUTED);
+        doc.text(linea.detalle[0], x0 + 4, mid + 3.8, { maxWidth: colDescW - 6 });
+      }
+
+      doc.setFont('times', 'bold');
+      doc.setFontSize(12.5);
+      doc.setTextColor(...TEXT);
+      doc.text(fmtCantidad(linea.cantidad), (x1 + x2) / 2, mid + (rowH >= 13 ? 0 : 1.3), { align: 'center' });
+      if (rowH >= 13) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(6.5);
+        doc.setTextColor(...MUTED);
+        doc.text(linea.unidad, (x1 + x2) / 2, mid + 4.3, { align: 'center' });
+      }
+
+      doc.setFont('times', 'bold');
+      doc.setFontSize(11);
+      doc.setTextColor(...TEXT);
+      doc.text(`L ${fmt(linea.precio)}`, (x2 + x3) / 2, mid + 1.3, { align: 'center' });
+      doc.text(`L ${fmt(linea.total)}`, (x3 + x4) / 2, mid + 1.3, { align: 'center' });
+    });
+
+    y = bodyY + altoCuerpo + 7;
   }
-  ty += 5;
-  doc.text('Resistencia y calidad garantizada.', x0 + 4, ty);
-  ty += 4.6;
-  doc.text('Ideal para todo tipo de construcción.', x0 + 4, ty);
-
-  const midBody = bodyY + rowH / 2;
-  doc.setFont('times', 'bold');
-  doc.setFontSize(19);
-  doc.setTextColor(...TEXT);
-  doc.text(cantidad.toLocaleString(), (x1 + x2) / 2, midBody, { align: 'center' });
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7);
-  doc.setTextColor(...MUTED);
-  doc.text('BLOQUES', (x1 + x2) / 2, midBody + 6, { align: 'center' });
-
-  doc.setFont('times', 'bold');
-  doc.setFontSize(12);
-  doc.setTextColor(...TEXT);
-  doc.text(`L ${fmt(precioUnitario)}`, (x2 + x3) / 2, midBody + 1.5, { align: 'center' });
-
-  doc.setFontSize(12);
-  doc.text(`L ${fmt(subtotal)}`, (x3 + x4) / 2, midBody + 1.5, { align: 'center' });
-
-  y = bodyY + rowH + 7;
 
   // ============================================================
   // DESCUENTO + RESUMEN — bloque de descuento (si aplica) y totales

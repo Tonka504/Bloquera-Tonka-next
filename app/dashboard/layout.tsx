@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Truck,
   ReceiptText,
+  ScrollText,
   Warehouse,
   HandCoins,
   ChartColumn,
@@ -21,6 +22,7 @@ import {
 // /dashboard/config sigue existiendo, solo no aparece en la navegación.
 const menuItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/dashboard/cotizaciones', label: 'Cotizaciones', icon: ScrollText },
   { href: '/dashboard/pedidos', label: 'Pedidos', icon: ClipboardList },
   { href: '/dashboard/seguimiento', label: 'Seguimiento', icon: Truck },
   { href: '/dashboard/facturas', label: 'Facturas', icon: ReceiptText },
