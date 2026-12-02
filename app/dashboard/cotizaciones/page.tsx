@@ -240,7 +240,7 @@ export default function CotizacionesPage() {
             <h1 className="font-display text-3xl sm:text-4xl text-ink leading-none">Cotizaciones</h1>
           </div>
         </div>
-        <button onClick={abrirModal} className="btn btn-primary flex items-center gap-2 px-5 py-2.5 text-sm">
+        <button onClick={abrirModal} className="btn btn-primary fab-movil flex items-center gap-2 px-5 py-2.5 text-sm">
           <Plus size={16} /> Nueva cotización
         </button>
       </div>
@@ -267,7 +267,7 @@ export default function CotizacionesPage() {
       {/* Tabla */}
       <div className="panel">
         <div className="overflow-x-auto">
-          <table className="table-industrial w-full">
+          <table className="table-industrial tabla-tarjetas w-full">
             <thead>
               <tr>
                 <th className={`${thCls} text-left`}>N.°</th>
@@ -295,9 +295,9 @@ export default function CotizacionesPage() {
               ) : (
                 filtradas.map((c) => (
                   <tr key={c.id}>
-                    <td className="px-5 py-4 text-ink align-top">#{c.id}</td>
-                    <td className="px-5 py-4 text-ink-soft whitespace-nowrap align-top">{fechaCorta(c.fecha)}</td>
-                    <td className="px-5 py-4 align-top">
+                    <td data-label="N.°" className="px-5 py-4 text-ink align-top">#{c.id}</td>
+                    <td data-label="Fecha" className="px-5 py-4 text-ink-soft whitespace-nowrap align-top">{fechaCorta(c.fecha)}</td>
+                    <td data-celda="titulo" className="px-5 py-4 align-top order-first">
                       <p className="text-ink font-medium">{c.cliente}</p>
                       {(c.rtn || c.telefono) && (
                         <p className="text-xs text-muted mt-0.5">
@@ -305,18 +305,22 @@ export default function CotizacionesPage() {
                         </p>
                       )}
                     </td>
-                    <td className="px-5 py-4 text-sm text-ink-soft align-top">
-                      {c.items.map((i, n) => (
-                        <p key={n} className="whitespace-nowrap">{textoLinea(i)}</p>
-                      ))}
+                    <td data-label="Productos" className="px-5 py-4 text-sm text-ink-soft align-top">
+                      <div>
+                        {c.items.map((i, n) => (
+                          <p key={n} className="whitespace-nowrap">{textoLinea(i)}</p>
+                        ))}
+                      </div>
                     </td>
-                    <td className="px-5 py-4 text-right whitespace-nowrap align-top">
-                      <span className="font-medium text-ink">{dinero(c.total)}</span>
-                      {c.descuento_monto > 0 && (
-                        <p className="text-[11px] text-safety-deep mt-0.5">−{dinero(c.descuento_monto)} desc.</p>
-                      )}
+                    <td data-label="Total" className="px-5 py-4 text-right whitespace-nowrap align-top">
+                      <div>
+                        <span className="font-medium text-ink">{dinero(c.total)}</span>
+                        {c.descuento_monto > 0 && (
+                          <p className="text-[11px] text-safety-deep mt-0.5">−{dinero(c.descuento_monto)} desc.</p>
+                        )}
+                      </div>
                     </td>
-                    <td className="px-5 py-4 align-top">
+                    <td data-celda="acciones" className="px-5 py-4 align-top">
                       <div className="flex justify-center gap-1.5">
                         <button
                           onClick={() => generateInvoicePDF(datosPDF(c))}
@@ -453,7 +457,7 @@ export default function CotizacionesPage() {
                       <div className="col-span-1 sm:col-span-2">
                         <label className={labelCls}>Cantidad{f.tipo === 'arena_m3' ? ' (m³)' : ''}</label>
                         <input
-                          type="number"
+                          type="number" inputMode="decimal"
                           min={esBloque(f.tipo) ? '1' : '0.01'}
                           step={esBloque(f.tipo) ? '1' : '0.01'}
                           value={f.cantidad}
@@ -465,7 +469,7 @@ export default function CotizacionesPage() {
                       <div className="col-span-1 sm:col-span-3">
                         <label className={labelCls}>Precio unit. (L.)</label>
                         <input
-                          type="number"
+                          type="number" inputMode="decimal"
                           min="0.01"
                           step="0.01"
                           value={f.precio}
@@ -537,7 +541,7 @@ export default function CotizacionesPage() {
                   </select>
                   {(descTipoEfectivo === 'porcentaje' || descTipoEfectivo === 'monto') && (
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       step="0.01"
                       min="0"
                       max={descTipoEfectivo === 'porcentaje' ? 100 : undefined}

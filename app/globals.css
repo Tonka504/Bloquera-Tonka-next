@@ -545,6 +545,123 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   border-top: 1px solid var(--line-strong);
 }
 
+/* ---------- Tablas → tarjetas en el teléfono ----------
+   Una tabla con la clase .tabla-tarjetas se muestra como lista de tarjetas
+   en pantallas angostas. Cada celda indica cómo mostrarse:
+     data-label="Total"      → fila "etiqueta ……… valor"
+     data-celda="titulo"     → encabezado de la tarjeta (ej. el cliente)
+     data-celda="acciones"   → botones al pie de la tarjeta
+   Las celdas sin atributo (cargando / sin datos) ocupan todo el ancho. */
+@media (max-width: 767px) {
+  /* El panel que solo envuelve la tabla desaparece: las tarjetas ya son de vidrio */
+  .panel:has(> .tabla-tarjetas),
+  .panel:has(> .overflow-x-auto > .tabla-tarjetas) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    overflow: visible;
+  }
+  .tabla-tarjetas,
+  .tabla-tarjetas tbody,
+  .tabla-tarjetas tfoot {
+    display: block;
+    width: 100%;
+  }
+  .tabla-tarjetas thead {
+    display: none;
+  }
+  .tabla-tarjetas tbody tr,
+  .tabla-tarjetas tfoot tr {
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+    padding: 0.85rem 1rem;
+    border-radius: 18px;
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow-1);
+  }
+  .tabla-tarjetas tbody tr:hover {
+    box-shadow: var(--shadow-1);
+  }
+  .tabla-tarjetas tfoot tr {
+    background: rgba(255, 255, 255, 0.78);
+  }
+  .tabla-tarjetas tbody td,
+  .tabla-tarjetas tfoot td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    padding: 0.28rem 0;
+    border: 0;
+    font-size: 0.9rem;
+    text-align: right;
+    white-space: normal;
+  }
+  .tabla-tarjetas td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--faint);
+  }
+  .tabla-tarjetas td[data-label] > * {
+    min-width: 0;
+  }
+  .tabla-tarjetas td[data-celda="titulo"] {
+    display: block;
+    text-align: left;
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--ink);
+    padding: 0 0 0.6rem;
+    margin-bottom: 0.3rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .tabla-tarjetas td[data-celda="acciones"] {
+    justify-content: flex-end;
+    margin-top: 0.4rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--line);
+  }
+  .tabla-tarjetas td[data-celda="acciones"] > div {
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+  /* Botones más grandes para el dedo */
+  .tabla-tarjetas td[data-celda="acciones"] .btn-icon {
+    padding: 0.6rem;
+    border-radius: 12px;
+  }
+  /* Celda de ancho completo con la etiqueta arriba (ej. barra de progreso) */
+  .tabla-tarjetas td[data-celda="ancho"] {
+    display: block;
+    text-align: left;
+    padding: 0.45rem 0;
+  }
+  .tabla-tarjetas td[data-celda="ancho"]::before {
+    display: block;
+    margin-bottom: 0.3rem;
+  }
+  .tabla-tarjetas td:empty {
+    display: none;
+  }
+  .tabla-tarjetas td:not([data-label]):not([data-celda]) {
+    display: block;
+    text-align: center;
+  }
+  .tabla-tarjetas tbody tr:has(> td:not([data-label]):not([data-celda])) {
+    justify-content: center;
+  }
+}
+
 /* ---------- Grillas de indicadores: tarjetas de vidrio ---------- */
 .kpi-grid {
   gap: 1rem;
@@ -594,6 +711,71 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 /* ---------- Transición entre pantallas ---------- */
 .page-enter {
   animation: page-in 0.4s var(--ease-out) backwards;
+}
+
+/* =====================================================================
+   TELÉFONO
+   ===================================================================== */
+@media (max-width: 1023px) {
+  /* Sin desplazamiento en la transición: un transform haría que el botón
+     flotante (position: fixed) se ubique mal mientras dura la animación. */
+  .page-enter {
+    animation-name: fade-in;
+  }
+
+  /* Botón principal de cada pantalla ("Nuevo pedido"…) flotando abajo a la
+     derecha, sobre la barra de navegación, al alcance del pulgar. */
+  .fab-movil {
+    position: fixed;
+    right: 1rem;
+    bottom: calc(5.6rem + env(safe-area-inset-bottom));
+    z-index: 30;
+    padding: 0.85rem 1.25rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 14px 30px -8px rgba(242, 118, 43, 0.8), 0 4px 10px rgba(60, 40, 20, 0.12);
+  }
+}
+
+@media (max-width: 767px) {
+  /* 16px evita que el iPhone haga zoom al tocar un campo */
+  .field,
+  .modal-backdrop input,
+  .modal-backdrop select,
+  .modal-backdrop textarea {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 639px) {
+  /* Ventanas como hoja que sube desde abajo, a todo el ancho */
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal-backdrop > * {
+    width: 100%;
+    max-width: none;
+    max-height: 92dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 26px 26px 0 0;
+    border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: sheet-in 0.34s var(--ease-out) both;
+  }
+  /* Asa para indicar que es una hoja */
+  .modal-backdrop > *::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: 999px;
+    background: rgba(31, 35, 40, 0.18);
+  }
 }
 
 /* ---------- Notificaciones (sonner) de vidrio ---------- */
@@ -646,6 +828,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 @keyframes modal-in {
   from { opacity: 0; transform: translateY(16px) scale(0.96); }
   to { opacity: 1; transform: none; }
+}
+@keyframes sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: none; }
 }
 @keyframes warn-nudge {
   0%, 100% { transform: translateX(0); }

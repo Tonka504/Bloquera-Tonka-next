@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Manrope } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
@@ -21,7 +21,21 @@ export const metadata: Metadata = {
   description: "Sistema de Gestión Integral",
   icons: {
     icon: "/favicon.ico",
+    // Ícono al "Agregar a pantalla de inicio" en el iPhone
+    apple: "/icons/apple-icon.png",
   },
+  // Al instalarla en el iPhone abre como app, con la barra de estado sobre el fondo.
+  appleWebApp: {
+    capable: true,
+    title: "Tonka",
+    statusBarStyle: "default",
+  },
+};
+
+// Barra del navegador/teléfono en el color de la marca; viewportFit para respetar el notch.
+export const viewport: Viewport = {
+  themeColor: "#f28c28",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

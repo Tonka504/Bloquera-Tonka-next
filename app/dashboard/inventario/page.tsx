@@ -274,7 +274,7 @@ export default function InventarioPage() {
               <div>
                 <label className="block text-xs font-medium text-muted tracking-normal mb-1.5">Cemento (bolsas)</label>
                 <input
-                  type="number"
+                  type="number" inputMode="decimal"
                   value={cementoAbastecer}
                   onChange={(e) => setCementoAbastecer(e.target.value)}
                   className="field w-full py-2.5"
@@ -286,7 +286,7 @@ export default function InventarioPage() {
               <div>
                 <label className="block text-xs font-medium text-muted tracking-normal mb-1.5">Arena (m³)</label>
                 <input
-                  type="number"
+                  type="number" inputMode="decimal"
                   value={arenaAbastecer}
                   onChange={(e) => setArenaAbastecer(e.target.value)}
                   className="field w-full py-2.5"
@@ -335,7 +335,7 @@ export default function InventarioPage() {
                   Cantidad de Bloques Producidos
                 </label>
                 <input
-                  type="number"
+                  type="number" inputMode="decimal"
                   value={cantidadProducir}
                   onChange={(e) => setCantidadProducir(e.target.value)}
                   className="field w-full py-2.5"
@@ -355,7 +355,7 @@ export default function InventarioPage() {
                       Cemento (bolsas)
                     </label>
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       value={cementoGastado}
                       onChange={(e) => setCementoGastado(e.target.value)}
                       className="field w-full py-2.5"
@@ -374,7 +374,7 @@ export default function InventarioPage() {
                       Arena (m³)
                     </label>
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       value={arenaGastada}
                       onChange={(e) => setArenaGastada(e.target.value)}
                       className="field w-full py-2.5"

@@ -185,7 +185,7 @@ export default function ReportesPage() {
               </div>
 
               <div className="overflow-x-auto">
-                <table className="table-industrial w-full">
+                <table className="table-industrial tabla-tarjetas w-full">
                   <thead>
                     <tr className="border-b border-brand-line">
                       <th className="px-4 py-3 text-left text-[11px] font-medium text-muted tracking-normal">Tipo</th>
@@ -200,24 +200,26 @@ export default function ReportesPage() {
                   <tbody className="divide-y divide-brand-line">
                     {costos.porTipo.map((t) => (
                       <tr key={t.tipo}>
-                        <td className="px-4 py-3.5 text-ink whitespace-nowrap">
+                        <td data-celda="titulo" className="px-4 py-3.5 text-ink whitespace-nowrap">
                           {nombreTipo(t.tipo)}
                           {t.producidos > 0 && (
                             <p className="text-[11px] text-faint mt-0.5">{t.producidos.toLocaleString()} producidos</p>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 text-right text-ink-soft whitespace-nowrap">
+                        <td data-label="Costo material" className="px-4 py-3.5 text-right text-ink-soft whitespace-nowrap">
                           {lps(t.costoMaterialUnit)}
                           {t.costoMaterialEstimado && <span className="text-faint" title="Estimado con la receta de Configuración"> *</span>}
                         </td>
-                        <td className="px-4 py-3.5 text-right text-ink font-medium whitespace-nowrap">{lps(t.costoTotalUnit)}</td>
-                        <td className="px-4 py-3.5 text-right text-ink-soft whitespace-nowrap">{lps(t.precioPromedio)}</td>
-                        <td className={`px-4 py-3.5 text-right font-medium whitespace-nowrap ${t.margenUnit >= 0 ? 'text-ok-deep' : 'text-alert-deep'}`}>
-                          {lps(t.margenUnit)}
-                          <p className="text-[11px] font-normal text-faint mt-0.5">{t.margenPct}%</p>
+                        <td data-label="Costo total" className="px-4 py-3.5 text-right text-ink font-medium whitespace-nowrap">{lps(t.costoTotalUnit)}</td>
+                        <td data-label="Precio prom." className="px-4 py-3.5 text-right text-ink-soft whitespace-nowrap">{lps(t.precioPromedio)}</td>
+                        <td data-label="Ganancia / bloque" className={`px-4 py-3.5 text-right font-medium whitespace-nowrap ${t.margenUnit >= 0 ? 'text-ok-deep' : 'text-alert-deep'}`}>
+                          <div>
+                            {lps(t.margenUnit)}
+                            <p className="text-[11px] font-normal text-faint mt-0.5">{t.margenPct}%</p>
+                          </div>
                         </td>
-                        <td className="px-4 py-3.5 text-right text-ink-soft">{t.vendidos.toLocaleString()}</td>
-                        <td className={`px-4 py-3.5 text-right font-display whitespace-nowrap ${t.gananciaEstimada >= 0 ? 'text-ink' : 'text-alert-deep'}`}>
+                        <td data-label="Vendidos" className="px-4 py-3.5 text-right text-ink-soft">{t.vendidos.toLocaleString()}</td>
+                        <td data-label="Ganancia estimada" className={`px-4 py-3.5 text-right font-display whitespace-nowrap ${t.gananciaEstimada >= 0 ? 'text-ink' : 'text-alert-deep'}`}>
                           {lps(t.gananciaEstimada)}
                         </td>
                       </tr>

@@ -81,7 +81,7 @@ export default function ConfigPage() {
             <div>
               <label className="text-xs font-medium text-muted tracking-normal">Bloques por bolsa de cemento</label>
               <input
-                type="number"
+                type="number" inputMode="decimal"
                 step="0.1"
                 min="1"
                 value={config.bloques_por_bolsa}
@@ -93,7 +93,7 @@ export default function ConfigPage() {
             <div>
               <label className="text-xs font-medium text-muted tracking-normal">Arena por 100 bloques (m³)</label>
               <input
-                type="number"
+                type="number" inputMode="decimal"
                 step="0.01"
                 min="0.01"
                 value={config.arena_por_100_bloques}
@@ -116,7 +116,7 @@ export default function ConfigPage() {
               <div className="relative mt-2">
                 <span className="absolute left-3 top-1/2 pointer-events-none -translate-y-1/2 text-muted">L.</span>
                 <input
-                  type="number"
+                  type="number" inputMode="decimal"
                   step="0.01"
                   min="0.01"
                   value={config.precio_bloque_4}
@@ -130,7 +130,7 @@ export default function ConfigPage() {
               <div className="relative mt-2">
                 <span className="absolute left-3 top-1/2 pointer-events-none -translate-y-1/2 text-muted">L.</span>
                 <input
-                  type="number"
+                  type="number" inputMode="decimal"
                   step="0.01"
                   min="0.01"
                   value={config.precio_bloque_5}
@@ -144,7 +144,7 @@ export default function ConfigPage() {
               <div className="relative mt-2">
                 <span className="absolute left-3 top-1/2 pointer-events-none -translate-y-1/2 text-muted">L.</span>
                 <input
-                  type="number"
+                  type="number" inputMode="decimal"
                   step="0.01"
                   min="0.01"
                   value={config.precio_bloque_6}
@@ -168,7 +168,7 @@ export default function ConfigPage() {
               <div className="relative mt-2">
                 <span className="absolute left-3 top-1/2 pointer-events-none -translate-y-1/2 text-muted">L.</span>
                 <input
-                  type="number"
+                  type="number" inputMode="decimal"
                   step="0.01"
                   min="0"
                   value={config.precio_bolsa_cemento}
@@ -182,7 +182,7 @@ export default function ConfigPage() {
               <div className="relative mt-2">
                 <span className="absolute left-3 top-1/2 pointer-events-none -translate-y-1/2 text-muted">L.</span>
                 <input
-                  type="number"
+                  type="number" inputMode="decimal"
                   step="0.01"
                   min="0"
                   value={config.precio_m3_arena}

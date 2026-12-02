@@ -173,7 +173,7 @@ export default function SeguimientoPage() {
         </div>
         <button
           onClick={abrirModal}
-          className="btn btn-primary flex items-center gap-2 px-5 py-2.5 text-sm tracking-wide"
+          className="btn btn-primary fab-movil flex items-center gap-2 px-5 py-2.5 text-sm tracking-wide"
         >
           <Plus size={16} /> Nuevo Pedido
         </button>
@@ -223,12 +223,12 @@ export default function SeguimientoPage() {
             className="field w-full pl-9 py-2.5 text-sm"
           />
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex gap-1.5 overflow-x-auto -mx-4 px-4 pb-1 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap sm:overflow-visible">
           {FILTROS.map((f) => (
             <button
               key={f}
               onClick={() => setFiltro(f)}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-full border transition-all ${
+              className={`shrink-0 px-3.5 py-2 sm:py-1.5 text-xs font-semibold rounded-full border transition-all ${
                 filtro === f
                   ? 'chip-active'
                   : 'chip'
@@ -243,7 +243,7 @@ export default function SeguimientoPage() {
       {/* Tabla */}
       <div className="panel">
         <div className="overflow-x-auto">
-          <table className="table-industrial w-full">
+          <table className="table-industrial tabla-tarjetas w-full">
             <thead>
               <tr className="border-b border-brand-line">
                 <th className={`${thCls} text-left`}>N.°</th>
@@ -279,11 +279,11 @@ export default function SeguimientoPage() {
               ) : (
                 filtrados.map((p) => (
                   <tr key={p.id} className="hover:bg-concrete-50 transition-colors">
-                    <td className="px-5 py-4 text-ink">#{p.id}</td>
-                    <td className="px-5 py-4 text-ink">{p.cliente}</td>
-                    <td className="px-5 py-4 text-ink-soft whitespace-nowrap">{fechaCorta(p.fecha)}</td>
-                    <td className="px-5 py-4 text-ink-soft whitespace-nowrap">{nombreBloque(p.tipo_bloque)}</td>
-                    <td className="px-5 py-4">
+                    <td data-label="N.°" className="px-5 py-4 text-ink">#{p.id}</td>
+                    <td data-celda="titulo" className="px-5 py-4 text-ink order-first">{p.cliente}</td>
+                    <td data-label="Fecha" className="px-5 py-4 text-ink-soft whitespace-nowrap">{fechaCorta(p.fecha)}</td>
+                    <td data-label="Producto" className="px-5 py-4 text-ink-soft whitespace-nowrap">{nombreBloque(p.tipo_bloque)}</td>
+                    <td data-label="Entregas" data-celda="ancho" className="px-5 py-4">
                       <div className="flex justify-between text-xs text-ink-soft mb-1.5">
                         <span>
                           {entero(p.cantidad_entregada)} / {entero(p.cantidad_total)}
@@ -297,15 +297,16 @@ export default function SeguimientoPage() {
                         />
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-right text-ink whitespace-nowrap">{dinero(p.total)}</td>
+                    <td data-label="Total" className="px-5 py-4 text-right text-ink whitespace-nowrap">{dinero(p.total)}</td>
                     <td
+                      data-label="Saldo"
                       className={`px-5 py-4 text-right font-medium whitespace-nowrap ${
                         p.saldo_pendiente > 0 ? 'text-alert-deep' : 'text-ok-deep'
                       }`}
                     >
                       {dinero(p.saldo_pendiente)}
                     </td>
-                    <td className="px-5 py-4 text-center">
+                    <td data-label="Estado" className="px-5 py-4 text-center">
                       {p.cerrado ? (
                         <span className="badge badge-neutral">Factura #{p.num_factura}</span>
                       ) : (
@@ -314,7 +315,7 @@ export default function SeguimientoPage() {
                         </span>
                       )}
                     </td>
-                    <td className="px-5 py-4">
+                    <td data-celda="acciones" className="px-5 py-4">
                       <div className="flex items-center justify-center gap-2">
                         <Link
                           href={`/dashboard/seguimiento/${p.id}`}
@@ -451,7 +452,7 @@ export default function SeguimientoPage() {
                 <div>
                   <label className={labelCls}>Cantidad total *</label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="1"
                     step="1"
                     required
@@ -464,7 +465,7 @@ export default function SeguimientoPage() {
                 <div>
                   <label className={labelCls}>Precio unit. (L.) *</label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0.01"
                     step="0.01"
                     required

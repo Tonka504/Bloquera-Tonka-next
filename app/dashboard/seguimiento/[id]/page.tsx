@@ -372,7 +372,7 @@ export default function PedidoSeguimientoPage() {
       <section className="mb-9">
         <h2 className={`${sectionTitleCls} mb-3`}>Historial de entregas</h2>
         <div className="panel overflow-x-auto">
-          <table className="table-industrial w-full">
+          <table className="table-industrial tabla-tarjetas w-full">
             <thead>
               <tr className="border-b border-brand-line">
                 <th className={`${thCls} text-left`}>#</th>
@@ -395,13 +395,13 @@ export default function PedidoSeguimientoPage() {
               ) : (
                 entregas.map((e, i) => (
                   <tr key={e.id} className="hover:bg-concrete-50 transition-colors">
-                    <td className="px-5 py-3.5 text-muted text-sm">{i + 1}</td>
-                    <td className="px-5 py-3.5 text-ink whitespace-nowrap">{fechaCorta(e.fecha)}</td>
-                    <td className="px-5 py-3.5 text-right text-ink">{entero(e.cantidad)}</td>
-                    <td className="px-5 py-3.5 text-right text-ink-soft">{dinero(e.precio_unitario)}</td>
-                    <td className="px-5 py-3.5 text-right font-medium text-ink whitespace-nowrap">{dinero(e.total)}</td>
-                    <td className="px-5 py-3.5 text-sm text-ink-soft">{e.observaciones || '—'}</td>
-                    <td className="px-5 py-3.5 text-center">
+                    <td data-celda="titulo" className="px-5 py-3.5 text-muted text-sm"><span className="md:hidden font-semibold text-ink">Entrega </span>{i + 1}</td>
+                    <td data-label="Fecha" className="px-5 py-3.5 text-ink whitespace-nowrap">{fechaCorta(e.fecha)}</td>
+                    <td data-label="Cantidad" className="px-5 py-3.5 text-right text-ink">{entero(e.cantidad)}</td>
+                    <td data-label="Precio unit." className="px-5 py-3.5 text-right text-ink-soft">{dinero(e.precio_unitario)}</td>
+                    <td data-label="Total" className="px-5 py-3.5 text-right font-medium text-ink whitespace-nowrap">{dinero(e.total)}</td>
+                    <td data-label="Observaciones" className="px-5 py-3.5 text-sm text-ink-soft">{e.observaciones || '—'}</td>
+                    <td data-celda="acciones" className="px-5 py-3.5 text-center">
                       <button
                         onClick={() => generateEntregaPDF(pedido, e, entregas)}
                         className="btn-icon p-1.5"
@@ -417,12 +417,12 @@ export default function PedidoSeguimientoPage() {
             {entregas.length > 0 && (
               <tfoot>
                 <tr className="border-t border-brand-line bg-concrete-50">
-                  <td colSpan={2} className="px-5 py-3 text-xs text-muted uppercase tracking-wide">
+                  <td data-celda="titulo" colSpan={2} className="px-5 py-3 text-xs text-muted uppercase tracking-wide">
                     Total entregado
                   </td>
-                  <td className="px-5 py-3 text-right font-medium text-ink">{entero(pedido.cantidad_entregada)}</td>
+                  <td data-label="Bloques" className="px-5 py-3 text-right font-medium text-ink">{entero(pedido.cantidad_entregada)}</td>
                   <td />
-                  <td className="px-5 py-3 text-right font-medium text-ink whitespace-nowrap">{dinero(totalEntregado)}</td>
+                  <td data-label="Monto" className="px-5 py-3 text-right font-medium text-ink whitespace-nowrap">{dinero(totalEntregado)}</td>
                   <td colSpan={2} />
                 </tr>
               </tfoot>
@@ -435,7 +435,7 @@ export default function PedidoSeguimientoPage() {
       <section>
         <h2 className={`${sectionTitleCls} mb-3`}>Historial de abonos</h2>
         <div className="panel overflow-x-auto">
-          <table className="table-industrial w-full">
+          <table className="table-industrial tabla-tarjetas w-full">
             <thead>
               <tr className="border-b border-brand-line">
                 <th className={`${thCls} text-left`}>#</th>
@@ -458,13 +458,13 @@ export default function PedidoSeguimientoPage() {
               ) : (
                 abonos.map((a, i) => (
                   <tr key={a.id} className="hover:bg-concrete-50 transition-colors">
-                    <td className="px-5 py-3.5 text-muted text-sm">{i + 1}</td>
-                    <td className="px-5 py-3.5 text-ink whitespace-nowrap">{fechaCorta(a.fecha)}</td>
-                    <td className="px-5 py-3.5 text-right font-medium text-ok-deep whitespace-nowrap">{dinero(a.monto)}</td>
-                    <td className="px-5 py-3.5 text-ink-soft">{a.metodo_pago}</td>
-                    <td className="px-5 py-3.5 text-sm text-ink-soft">{a.comprobante || '—'}</td>
-                    <td className="px-5 py-3.5 text-sm text-ink-soft">{a.observaciones || '—'}</td>
-                    <td className="px-5 py-3.5 text-center">
+                    <td data-celda="titulo" className="px-5 py-3.5 text-muted text-sm"><span className="md:hidden font-semibold text-ink">Abono </span>{i + 1}</td>
+                    <td data-label="Fecha" className="px-5 py-3.5 text-ink whitespace-nowrap">{fechaCorta(a.fecha)}</td>
+                    <td data-label="Monto" className="px-5 py-3.5 text-right font-medium text-ok-deep whitespace-nowrap">{dinero(a.monto)}</td>
+                    <td data-label="Método" className="px-5 py-3.5 text-ink-soft">{a.metodo_pago}</td>
+                    <td data-label="Comprobante" className="px-5 py-3.5 text-sm text-ink-soft">{a.comprobante || '—'}</td>
+                    <td data-label="Observaciones" className="px-5 py-3.5 text-sm text-ink-soft">{a.observaciones || '—'}</td>
+                    <td data-celda="acciones" className="px-5 py-3.5 text-center">
                       <button
                         onClick={() => generateAbonoPDF(pedido, a, abonos)}
                         className="btn-icon p-1.5"
@@ -480,10 +480,10 @@ export default function PedidoSeguimientoPage() {
             {abonos.length > 0 && (
               <tfoot>
                 <tr className="border-t border-brand-line bg-concrete-50">
-                  <td colSpan={2} className="px-5 py-3 text-xs text-muted uppercase tracking-wide">
+                  <td data-celda="titulo" colSpan={2} className="px-5 py-3 text-xs text-muted uppercase tracking-wide">
                     Total abonado
                   </td>
-                  <td className="px-5 py-3 text-right font-medium text-ok-deep whitespace-nowrap">
+                  <td data-label="Monto" className="px-5 py-3 text-right font-medium text-ok-deep whitespace-nowrap">
                     {dinero(pedido.total_abonado)}
                   </td>
                   <td colSpan={4} />
@@ -535,11 +535,11 @@ export default function PedidoSeguimientoPage() {
               <div className="grid grid-cols-2 gap-6">
                 <div>
                   <label className={labelCls}>Identidad</label>
-                  <input name="identidad" className={inputCls} placeholder="Opcional" />
+                  <input name="identidad" inputMode="numeric" className={inputCls} placeholder="Opcional" />
                 </div>
                 <div>
                   <label className={labelCls}>RTN</label>
-                  <input name="rtn" className={inputCls} placeholder="Opcional" />
+                  <input name="rtn" inputMode="numeric" className={inputCls} placeholder="Opcional" />
                 </div>
               </div>
               <div>
@@ -587,7 +587,7 @@ export default function PedidoSeguimientoPage() {
                 <div>
                   <label className={labelCls}>Bloques entregados *</label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="1"
                     max={pedido.cantidad_pendiente}
                     step="1"
@@ -678,7 +678,7 @@ export default function PedidoSeguimientoPage() {
                 <div>
                   <label className={labelCls}>Monto (L.) *</label>
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0.01"
                     max={pedido.saldo_pendiente}
                     step="0.01"
