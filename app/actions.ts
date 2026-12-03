@@ -2,6 +2,7 @@
 
 import { sql } from '../lib/db';
 import { calcularDescuento, type DescuentoTipo } from '../lib/descuento';
+import { isvIncluido } from '../lib/isv';
 
 // ============================================================
 // TIPO UNIFICADO - Funciona sin narrowing complejo
@@ -2081,6 +2082,8 @@ export async function eliminarPedidoSeguimientoAction(
 // Una cotización lleva los datos del cliente (nombre, RTN, identidad, teléfono,
 // dirección) y una o varias líneas de producto: bloques de 4", 5" o 6", arena
 // (m³) u otro producto con descripción libre. El descuento se aplica al subtotal.
+// El ISV (15%) es opcional y va INCLUIDO en los precios: no se suma al total, se
+// desglosa (columnas de sql/2026-12-03_isv_cotizaciones.sql).
 
 export type TipoItemCotizacion = 'bloque_de_4"' | 'bloque_de_5"' | 'bloque_de_6"' | 'arena_m3' | 'otro';
 
@@ -2106,7 +2109,10 @@ export type Cotizacion = {
   descuento_tipo: DescuentoTipo;
   descuento_valor: number;
   descuento_monto: number;
+  isv_aplica: boolean;
+  isv_monto: number;
   total: number;
+  // isv_monto: parte del total que es ISV (incluido en los precios, no sumado)
   observaciones: string;
 };
 
@@ -2120,7 +2126,7 @@ function mapCotizacion(r: any): Cotizacion {
   const items = (Array.isArray(r.items) ? r.items : []) as any[];
   return {
     id: Number(r.id),
-    fecha: r.fecha,
+    fecha: r.fecha_txt ?? r.fecha,
     cliente: r.cliente,
     rtn: r.rtn || '',
     identidad: r.identidad || '',
@@ -2138,15 +2144,16 @@ function mapCotizacion(r: any): Cotizacion {
     descuento_tipo: (r.descuento_tipo || 'ninguno') as DescuentoTipo,
     descuento_valor: Number(r.descuento_valor) || 0,
     descuento_monto: Number(r.descuento_monto) || 0,
+    // Sin la migración del ISV estas columnas no vienen: se toman como "sin ISV".
+    isv_aplica: Boolean(r.isv_aplica),
+    isv_monto: Number(r.isv_monto) || 0,
     total: Number(r.total),
     observaciones: r.observaciones || '',
   };
 }
 
-const columnasCotizacion = () => sql`
-  id, TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha, cliente, rtn, identidad, telefono, direccion,
-  items, subtotal, descuento_tipo, descuento_valor, descuento_monto, total, observaciones
-`;
+// "*" para que las cotizaciones sigan cargando aunque falte la migración del ISV.
+const columnasCotizacion = () => sql`*, TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha_txt`;
 
 // 42P01: no existe la tabla; 42703: falta una columna (migración vieja o sin ejecutar).
 const faltaMigracionCotizaciones = (error: any) => error?.code === '42P01' || error?.code === '42703';
@@ -2172,6 +2179,7 @@ export async function crearCotizacionAction(c: {
   items: { tipo: TipoItemCotizacion; descripcion?: string; unidad?: string; cantidad: number; precio_unitario: number }[];
   descuento_tipo: DescuentoTipo;
   descuento_valor: number;
+  isv?: boolean;
   observaciones?: string;
 }): Promise<ServerResult<Cotizacion>> {
   const texto = (v?: string) => String(v || '').trim();
@@ -2224,22 +2232,32 @@ export async function crearCotizacionAction(c: {
   const subtotal = subtotalCentavos / 100;
   // El descuento automático (10% con más de 500) se calcula sobre la cantidad de bloques.
   const descuentoCentavos = aCentavos(calcularDescuento(subtotal, bloques, descuentoTipo, descuentoValor));
-  const total = (subtotalCentavos - descuentoCentavos) / 100;
+  const baseCentavos = subtotalCentavos - descuentoCentavos;
+  const isv = Boolean(c.isv);
+  const total = baseCentavos / 100;
+  const isvCentavos = isv ? aCentavos(isvIncluido(total)) : 0;
 
   try {
+    // Las columnas del ISV solo se escriben cuando se cobra, así las cotizaciones
+    // sin ISV se siguen guardando aunque falte la migración.
     const rows = await sql`
       INSERT INTO cotizaciones
         (fecha, cliente, rtn, identidad, telefono, direccion, items,
-         subtotal, descuento_tipo, descuento_valor, descuento_monto, total, observaciones)
+         subtotal, descuento_tipo, descuento_valor, descuento_monto, total, observaciones
+         ${isv ? sql`, isv_aplica, isv_monto` : sql``})
       VALUES (
         ${c.fecha}, ${cliente}, ${texto(c.rtn)}, ${texto(c.identidad)}, ${texto(c.telefono)}, ${texto(c.direccion)},
         ${sql.json(items as any)}, ${subtotal}, ${descuentoTipo}, ${descuentoValor}, ${descuentoCentavos / 100}, ${total},
         ${texto(c.observaciones)}
+        ${isv ? sql`, TRUE, ${isvCentavos / 100}` : sql``}
       )
       RETURNING ${columnasCotizacion()}
     `;
     return { success: true, data: mapCotizacion(rows[0]) };
   } catch (error: any) {
+    if (isv && error?.code === '42703') {
+      return { success: false, message: 'Falta activar el ISV en la base de datos (ejecute sql/2026-12-03_isv_cotizaciones.sql en Neon).' };
+    }
     if (faltaMigracionCotizaciones(error)) return { success: false, message: MENSAJE_SIN_TABLA_COTIZACIONES };
     console.error('Error en crearCotizacionAction:', error);
     return { success: false, message: 'Error al guardar la cotización' };

@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import type { DescuentoTipo } from './descuento';
+import { sinIsv } from './isv';
 
 // Paleta de marca: tinta casi negra + oro, sobre fondo blanco/marfil.
 // Inspirada en la plantilla de cotización con panel diagonal oscuro
@@ -172,6 +173,9 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
   const descuentoMonto = Number(factura.descuento_monto) || 0;
   const descuentoTipo: DescuentoTipo = factura.descuento_tipo || 'ninguno';
   const descuentoValor = Number(factura.descuento_valor) || 0;
+  // Cotizaciones con ISV: los precios ya lo incluyen y la tabla lo desglosa por producto.
+  const isvMonto = Number(factura.isv_monto) || 0;
+  const desglosarIsv = isvMonto > 0;
   const subtotal = Number(factura.subtotal) || totalVenta + descuentoMonto;
   const cantidad = Number(factura.cantidad) || 0;
 
@@ -183,7 +187,7 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
 
   // Líneas de la tabla de detalle. Las cotizaciones pueden traer varios productos en
   // `items` (bloques, arena u otros); facturas y pedidos traen uno solo (producto/cantidad).
-  type Linea = { titulo: string; detalle: string[]; cantidad: number; unidad: string; precio: number; total: number };
+  type Linea = { titulo: string; nombre?: string; detalle: string[]; cantidad: number; unidad: string; precio: number; total: number };
   type ItemDoc = { tipo?: string; descripcion?: string; unidad?: string; cantidad?: number; precio_unitario?: number; total?: number };
   const itemsDoc: ItemDoc[] = Array.isArray(factura.items) ? factura.items : [];
   const lineas: Linea[] =
@@ -198,7 +202,8 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
               itemsDoc.length === 1
                 ? [m ? `Medida: ${m}` : '', 'Resistencia y calidad garantizada.', 'Ideal para todo tipo de construcción.'].filter(Boolean)
                 : ['Resistencia y calidad garantizada.'];
-            return { titulo: itemsDoc.length === 1 ? 'BLOQUE DE CONCRETO' : `BLOQUE DE CONCRETO ${m || ''}`.trim(), detalle, cantidad: cant, unidad: 'BLOQUES', precio, total };
+            const nombre = `BLOQUE DE CONCRETO ${m || ''}`.trim();
+            return { titulo: itemsDoc.length === 1 ? 'BLOQUE DE CONCRETO' : nombre, nombre, detalle, cantidad: cant, unidad: 'BLOQUES', precio, total };
           }
           if (it.tipo === 'arena_m3') {
             return { titulo: String(it.descripcion || 'Arena').toUpperCase(), detalle: ['Material para construcción.'], cantidad: cant, unidad: 'M³', precio, total };
@@ -358,6 +363,64 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
 
   const hHead = 9;
 
+  if (desglosarIsv) {
+    // --- Con ISV: Cantidad | Medida | Descripción | Sub total | ISV | Precio | Total ---
+    // Sub total e ISV son por unidad; el precio (con ISV) por la cantidad da el total.
+    const cols: { titulo: string; w: number; align: 'left' | 'center' | 'right' }[] = [
+      { titulo: 'CANTIDAD', w: 0.1, align: 'center' },
+      { titulo: 'MEDIDA', w: 0.11, align: 'center' },
+      { titulo: 'DESCRIPCIÓN', w: 0.29, align: 'left' },
+      { titulo: 'SUB TOTAL', w: 0.12, align: 'right' },
+      { titulo: 'ISV', w: 0.1, align: 'right' },
+      { titulo: 'PRECIO', w: 0.12, align: 'right' },
+      { titulo: 'TOTAL', w: 0.16, align: 'right' },
+    ];
+    const xs: number[] = [x0];
+    cols.forEach((c) => xs.push(xs[xs.length - 1] + c.w * contentW));
+    xs[xs.length - 1] = x4;
+    const textoEn = (i: number, texto: string, ty: number) => {
+      const c = cols[i];
+      const tx = c.align === 'left' ? xs[i] + 2.5 : c.align === 'right' ? xs[i + 1] - 2.5 : (xs[i] + xs[i + 1]) / 2;
+      doc.text(texto, tx, ty, { align: c.align, maxWidth: xs[i + 1] - xs[i] - 4 });
+    };
+
+    doc.setFillColor(...INK);
+    doc.rect(x0, y, contentW, hHead, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...WHITE);
+    cols.forEach((c, i) => textoEn(i, c.titulo, y + hHead / 2 + 1.3));
+
+    const bodyYIsv = y + hHead;
+    const rowH = 8;
+    const altoCuerpo = rowH * lineas.length;
+    doc.setDrawColor(...INK);
+    doc.setLineWidth(0.5);
+    doc.rect(x0, y, contentW, hHead + altoCuerpo, 'S');
+    doc.setDrawColor(...LINE);
+    doc.setLineWidth(0.3);
+    xs.slice(1, -1).forEach((xLine) => doc.line(xLine, bodyYIsv, xLine, bodyYIsv + altoCuerpo));
+
+    lineas.forEach((linea, i) => {
+      const top = bodyYIsv + i * rowH;
+      if (i > 0) doc.line(x0, top, x4, top);
+      const ty = top + rowH / 2 + 1.3;
+      const base = sinIsv(linea.precio);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(...TEXT);
+      textoEn(0, fmtCantidad(linea.cantidad), ty);
+      textoEn(1, linea.unidad, ty);
+      textoEn(2, linea.nombre || linea.titulo, ty);
+      textoEn(3, fmt(base), ty);
+      textoEn(4, fmt(Math.round((linea.precio - base) * 100) / 100), ty);
+      textoEn(5, fmt(linea.precio), ty);
+      doc.setFont('helvetica', 'bold');
+      textoEn(6, fmt(linea.total), ty);
+    });
+
+    y = bodyYIsv + altoCuerpo + 7;
+  } else {
   doc.setFillColor(...INK);
   doc.rect(x0, y, contentW, hHead, 'F');
   doc.setFont('helvetica', 'bold');
@@ -463,6 +526,7 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
 
     y = bodyY + altoCuerpo + 7;
   }
+  }
 
   // ============================================================
   // DESCUENTO + RESUMEN — bloque de descuento (si aplica) y totales
@@ -472,8 +536,11 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
   const summaryX = x4 - summaryW;
   const calloutW = tieneDescuento ? contentW - summaryW - 8 : 0;
 
-  let summaryRows = 2; // Subtotal + Total
+  const mostrarSubtotal = !desglosarIsv || tieneDescuento;
+  let summaryRows = 1; // Total
+  if (mostrarSubtotal) summaryRows += 1;
   if (tieneDescuento) summaryRows += 1;
+  if (desglosarIsv) summaryRows += 1;
   if (anticipo > 0) summaryRows += 1;
   const rowHS = 6.5;
   const summaryH = summaryRows * rowHS;
@@ -528,10 +595,13 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
     ry += rowHS;
   };
 
-  drawSummaryRow('SUBTOTAL', `L ${fmt(subtotal)}`, { textColor: MUTED });
+  if (mostrarSubtotal) drawSummaryRow('SUBTOTAL', `L ${fmt(subtotal)}`, { textColor: MUTED });
   if (tieneDescuento) {
     // Etiqueta corta aquí (el detalle — automático/%/monto — ya se ve en el recuadro de descuento).
     drawSummaryRow('DESCUENTO', `- L ${fmt(descuentoMonto)}`, { textColor: GOLD, bold: true });
+  }
+  if (desglosarIsv) {
+    drawSummaryRow('ISV 15% INCLUIDO', `L ${fmt(isvMonto)}`, { textColor: MUTED });
   }
   drawSummaryRow(esCotizacion ? 'TOTAL' + (tieneDescuento ? ' CON DESCUENTO' : '') : 'TOTAL A PAGAR', `L ${fmt(totalVenta)}`, {
     bg: INK,
