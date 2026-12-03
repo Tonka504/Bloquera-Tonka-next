@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Search, X, ScrollText, Printer, MessageCircle, Trash2, AlertTriangle, Shovel, Package } from 'lucide-react';
+import { Plus, Search, X, ScrollText, Printer, MessageCircle, Trash2, AlertTriangle, Shovel, Package, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   getCotizaciones,
   crearCotizacionAction,
+  actualizarCotizacionAction,
   eliminarCotizacionAction,
   getConfiguracion,
   type Cotizacion,
@@ -106,6 +107,8 @@ export default function CotizacionesPage() {
   const [descValor, setDescValor] = useState(0);
   const [descTocado, setDescTocado] = useState(false);
   const [conIsv, setConIsv] = useState(false);
+  // Cotización que se está modificando (null = nueva)
+  const [editando, setEditando] = useState<Cotizacion | null>(null);
 
   // Eliminar
   const [aEliminar, setAEliminar] = useState<Cotizacion | null>(null);
@@ -145,11 +148,33 @@ export default function CotizacionesPage() {
   const total = Math.round((subtotal - descMonto + isvMonto) * 100) / 100;
 
   const abrirModal = () => {
+    setEditando(null);
     setFilas([nuevaFila('bloque_de_4"', config)]);
     setDescTipo('ninguno');
     setDescValor(0);
     setDescTocado(false);
     setConIsv(false);
+    setShowModal(true);
+  };
+
+  // Abre el mismo formulario con los datos de la cotización para modificarla.
+  const abrirEditar = (c: Cotizacion) => {
+    setEditando(c);
+    setFilas(
+      c.items.map((i) => ({
+        key: siguienteKey++,
+        tipo: i.tipo,
+        descripcion: i.tipo === 'otro' || i.tipo === 'arena_m3' ? i.descripcion : '',
+        unidad: i.tipo === 'otro' ? i.unidad : '',
+        cantidad: String(i.cantidad),
+        precio: String(i.precio_unitario),
+      }))
+    );
+    // Se respeta el descuento guardado (no se vuelve a sugerir el automático).
+    setDescTipo(c.descuento_tipo);
+    setDescValor(c.descuento_valor);
+    setDescTocado(true);
+    setConIsv(c.isv_aplica || c.isv_monto > 0);
     setShowModal(true);
   };
 
@@ -182,7 +207,7 @@ export default function CotizacionesPage() {
     }
 
     setGuardando(true);
-    const r = await crearCotizacionAction({
+    const datos = {
       fecha: valor('fecha'),
       cliente: valor('cliente'),
       rtn: valor('rtn'),
@@ -200,14 +225,17 @@ export default function CotizacionesPage() {
       descuento_valor: descValor,
       isv: conIsv,
       observaciones: valor('observaciones'),
-    });
+    };
+    const r = editando ? await actualizarCotizacionAction(editando.id, datos) : await crearCotizacionAction(datos);
     setGuardando(false);
 
     if (r.success && r.data) {
-      setCotizaciones((prev) => [r.data as Cotizacion, ...prev]);
+      const guardada = r.data;
+      setCotizaciones((prev) => (editando ? prev.map((c) => (c.id === guardada.id ? guardada : c)) : [guardada, ...prev]));
       setShowModal(false);
-      generateInvoicePDF(datosPDF(r.data));
-      toast.success(`Cotización #${r.data.id} guardada y descargada`);
+      setEditando(null);
+      generateInvoicePDF(datosPDF(guardada));
+      toast.success(`Cotización #${guardada.id} ${editando ? 'modificada' : 'guardada'} y descargada`);
     } else {
       toast.error(r.message);
     }
@@ -352,6 +380,13 @@ export default function CotizacionesPage() {
                           <Printer size={16} strokeWidth={1.6} />
                         </button>
                         <button
+                          onClick={() => abrirEditar(c)}
+                          className="btn-icon p-1.5"
+                          title="Modificar cotización"
+                        >
+                          <Pencil size={16} strokeWidth={1.6} />
+                        </button>
+                        <button
                           onClick={() => enviarWhatsApp(c)}
                           className="btn-icon p-1.5 text-ok-deep"
                           title="Enviar por WhatsApp"
@@ -384,43 +419,45 @@ export default function CotizacionesPage() {
           <div className="bg-white w-full max-w-3xl max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between px-8 pt-8 pb-4">
               <div>
-                <h3 className="font-display text-2xl text-ink">Nueva cotización</h3>
-                <p className="text-sm text-muted mt-1">Se guarda y se descarga el PDF al terminar.</p>
+                <h3 className="font-display text-2xl text-ink">{editando ? `Modificar cotización #${editando.id}` : 'Nueva cotización'}</h3>
+                <p className="text-sm text-muted mt-1">
+                  {editando ? 'Se guardan los cambios y se descarga el PDF actualizado.' : 'Se guarda y se descarga el PDF al terminar.'}
+                </p>
               </div>
               <button type="button" onClick={() => setShowModal(false)} className="text-muted hover:text-ink transition-colors">
                 <X size={20} strokeWidth={1.6} />
               </button>
             </div>
 
-            <form onSubmit={guardar} className="px-8 pb-8 space-y-6">
+            <form key={editando?.id ?? 'nueva'} onSubmit={guardar} className="px-8 pb-8 space-y-6">
               {/* Datos del cliente */}
               <div className="space-y-4">
                 <h4 className="text-sm font-semibold text-ink">Datos del cliente</h4>
                 <div>
                   <label className={labelCls}>Nombre o razón social *</label>
-                  <input name="cliente" required className={inputCls} placeholder="Nombre completo del cliente o empresa" />
+                  <input name="cliente" defaultValue={editando?.cliente ?? ''} required className={inputCls} placeholder="Nombre completo del cliente o empresa" />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className={labelCls}>RTN</label>
-                    <input name="rtn" inputMode="numeric" className={inputCls} placeholder="Ej: 0501199900123" />
+                    <input name="rtn" defaultValue={editando?.rtn ?? ''} inputMode="numeric" className={inputCls} placeholder="Ej: 0501199900123" />
                   </div>
                   <div>
                     <label className={labelCls}>Identidad</label>
-                    <input name="identidad" inputMode="numeric" className={inputCls} placeholder="Ej: 0501-1999-00123" />
+                    <input name="identidad" defaultValue={editando?.identidad ?? ''} inputMode="numeric" className={inputCls} placeholder="Ej: 0501-1999-00123" />
                   </div>
                   <div>
                     <label className={labelCls}>Teléfono / WhatsApp</label>
-                    <input name="telefono" type="tel" className={inputCls} placeholder="Ej: 9999-9999" />
+                    <input name="telefono" defaultValue={editando?.telefono ?? ''} type="tel" className={inputCls} placeholder="Ej: 9999-9999" />
                   </div>
                   <div>
                     <label className={labelCls}>Fecha *</label>
-                    <input name="fecha" type="date" required defaultValue={hoyLocal()} className={inputCls} />
+                    <input name="fecha" type="date" required defaultValue={editando?.fecha ?? hoyLocal()} className={inputCls} />
                   </div>
                 </div>
                 <div>
                   <label className={labelCls}>Dirección</label>
-                  <input name="direccion" className={inputCls} placeholder="Ej: Barrio El Centro, Santa Bárbara" />
+                  <input name="direccion" defaultValue={editando?.direccion ?? ''} className={inputCls} placeholder="Ej: Barrio El Centro, Santa Bárbara" />
                 </div>
               </div>
 
@@ -623,7 +660,7 @@ export default function CotizacionesPage() {
 
                 <div>
                   <label className={labelCls}>Observaciones</label>
-                  <textarea name="observaciones" rows={2} className={`${inputCls} resize-none`} placeholder="Opcional (solo para su control)" />
+                  <textarea name="observaciones" defaultValue={editando?.observaciones ?? ''} rows={2} className={`${inputCls} resize-none`} placeholder="Opcional (solo para su control)" />
                 </div>
               </div>
 
@@ -632,7 +669,7 @@ export default function CotizacionesPage() {
                   Cancelar
                 </button>
                 <button type="submit" disabled={guardando} className="btn btn-primary flex-1 py-3 text-sm">
-                  {guardando ? 'Guardando...' : 'Guardar y descargar PDF'}
+                  {guardando ? 'Guardando...' : editando ? 'Guardar cambios y descargar PDF' : 'Guardar y descargar PDF'}
                 </button>
               </div>
             </form>
