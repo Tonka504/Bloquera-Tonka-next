@@ -2082,8 +2082,9 @@ export async function eliminarPedidoSeguimientoAction(
 // Una cotización lleva los datos del cliente (nombre, RTN, identidad, teléfono,
 // dirección) y una o varias líneas de producto: bloques de 4", 5" o 6", arena
 // (m³) u otro producto con descripción libre. El descuento se aplica al subtotal.
-// El ISV (15%) es opcional y se SUMA sobre el precio: los precios se escriben sin
-// impuesto (columnas de sql/2026-12-03_isv_cotizaciones.sql).
+// El ISV (15%) es opcional por producto y se SUMA sobre el precio: los precios se escriben
+// sin impuesto (columnas de sql/2026-12-03_isv_cotizaciones.sql). Cada producto guarda en
+// "items" si lleva ISV; isv_aplica indica si al menos uno lo lleva.
 
 export type TipoItemCotizacion = 'bloque_de_4"' | 'bloque_de_5"' | 'bloque_de_6"' | 'arena_m3' | 'otro';
 
@@ -2094,6 +2095,7 @@ export type ItemCotizacion = {
   cantidad: number;
   precio_unitario: number;
   total: number;
+  isv: boolean; // este producto lleva ISV
 };
 
 export type Cotizacion = {
@@ -2138,6 +2140,8 @@ function mapCotizacion(r: any): Cotizacion {
       cantidad: Number(i.cantidad) || 0,
       precio_unitario: Number(i.precio_unitario) || 0,
       total: Number(i.total) || 0,
+      // Cotizaciones de antes no guardaban el ISV por producto: si tenían ISV, lo llevaban todos.
+      isv: typeof i.isv === 'boolean' ? i.isv : Boolean(r.isv_aplica) || Number(r.isv_monto) > 0,
     })),
     subtotal: Number(r.subtotal),
     descuento_tipo: (r.descuento_tipo || 'ninguno') as DescuentoTipo,
@@ -2175,10 +2179,9 @@ type DatosCotizacion = {
   identidad?: string;
   telefono?: string;
   direccion?: string;
-  items: { tipo: TipoItemCotizacion; descripcion?: string; unidad?: string; cantidad: number; precio_unitario: number }[];
+  items: { tipo: TipoItemCotizacion; descripcion?: string; unidad?: string; cantidad: number; precio_unitario: number; isv?: boolean }[];
   descuento_tipo: DescuentoTipo;
   descuento_valor: number;
-  isv?: boolean;
   observaciones?: string;
 };
 
@@ -2235,7 +2238,7 @@ async function guardarCotizacion(c: DatosCotizacion, id?: number): Promise<Serve
 
     const totalCentavos = Math.round(precioCentavos * cantidad);
     subtotalCentavos += totalCentavos;
-    items.push({ tipo: it.tipo, descripcion, unidad, cantidad, precio_unitario: precioCentavos / 100, total: totalCentavos / 100 });
+    items.push({ tipo: it.tipo, descripcion, unidad, cantidad, precio_unitario: precioCentavos / 100, total: totalCentavos / 100, isv: Boolean(it.isv) });
   }
 
   const descuentoTipo: DescuentoTipo = TIPOS_DESCUENTO.includes(c.descuento_tipo) ? c.descuento_tipo : 'ninguno';
@@ -2244,7 +2247,7 @@ async function guardarCotizacion(c: DatosCotizacion, id?: number): Promise<Serve
   // El descuento automático (10% con más de 500) se calcula sobre la cantidad de bloques.
   const descuentoCentavos = aCentavos(calcularDescuento(subtotal, bloques, descuentoTipo, descuentoValor));
   const baseCentavos = subtotalCentavos - descuentoCentavos;
-  const isv = Boolean(c.isv);
+  const isv = items.some((i) => i.isv);
   const isvCentavos = isv ? aCentavos(isvCotizacion(items, subtotal, descuentoCentavos / 100)) : 0;
   const total = (baseCentavos + isvCentavos) / 100;
 
