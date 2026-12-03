@@ -15,6 +15,7 @@ import {
 import { generateInvoicePDF } from '../../../lib/generateInvoicePDF';
 import { compartirPorWhatsApp } from '../../../lib/compartirWhatsApp';
 import { enlaceLlamada } from '../../../lib/telefono';
+import { TASA_ISV } from '../../../lib/isv';
 import { calcularDescuento, labelDescuento, UMBRAL_DESCUENTO_AUTOMATICO, type DescuentoTipo } from '../../../lib/descuento';
 import { dinero, entero, fechaCorta, hoyLocal } from '../seguimiento/formato';
 import { Cargando, IconoBloque } from '../../components/ui';
@@ -75,6 +76,7 @@ function datosPDF(c: Cotizacion) {
     descuento_tipo: c.descuento_tipo,
     descuento_valor: c.descuento_valor,
     descuento_monto: c.descuento_monto,
+    isv_monto: c.isv_monto,
     total_venta: c.total,
   };
 }
@@ -103,6 +105,7 @@ export default function CotizacionesPage() {
   const [descTipo, setDescTipo] = useState<DescuentoTipo>('ninguno');
   const [descValor, setDescValor] = useState(0);
   const [descTocado, setDescTocado] = useState(false);
+  const [conIsv, setConIsv] = useState(false);
 
   // Eliminar
   const [aEliminar, setAEliminar] = useState<Cotizacion | null>(null);
@@ -131,13 +134,16 @@ export default function CotizacionesPage() {
   // Mientras no se toque el descuento a mano, se sugiere el automático con más de 500 bloques.
   const descTipoEfectivo: DescuentoTipo = descTocado ? descTipo : bloques > UMBRAL_DESCUENTO_AUTOMATICO ? 'automatico' : 'ninguno';
   const descMonto = Math.round(calcularDescuento(subtotal, bloques, descTipoEfectivo, descValor) * 100) / 100;
-  const total = Math.round((subtotal - descMonto) * 100) / 100;
+  const baseImponible = Math.round((subtotal - descMonto) * 100) / 100;
+  const isvMonto = conIsv ? Math.round(baseImponible * TASA_ISV * 100) / 100 : 0;
+  const total = Math.round((baseImponible + isvMonto) * 100) / 100;
 
   const abrirModal = () => {
     setFilas([nuevaFila('bloque_de_4"', config)]);
     setDescTipo('ninguno');
     setDescValor(0);
     setDescTocado(false);
+    setConIsv(false);
     setShowModal(true);
   };
 
@@ -186,6 +192,7 @@ export default function CotizacionesPage() {
       })),
       descuento_tipo: descTipoEfectivo,
       descuento_valor: descValor,
+      isv: conIsv,
       observaciones: valor('observaciones'),
     });
     setGuardando(false);
@@ -326,6 +333,7 @@ export default function CotizacionesPage() {
                         {c.descuento_monto > 0 && (
                           <p className="text-[11px] text-safety-deep mt-0.5">−{dinero(c.descuento_monto)} desc.</p>
                         )}
+                        {c.isv_monto > 0 && <p className="text-[11px] text-muted mt-0.5">incl. ISV {dinero(c.isv_monto)}</p>}
                       </div>
                     </td>
                     <td data-celda="acciones" className="px-5 py-4 align-top">
@@ -561,6 +569,19 @@ export default function CotizacionesPage() {
                   )}
                 </div>
 
+                <label className="flex items-center gap-3 cursor-pointer select-none rounded-2xl bg-white/55 border border-white/80 px-4 py-3">
+                  <input
+                    type="checkbox"
+                    checked={conIsv}
+                    onChange={(e) => setConIsv(e.target.checked)}
+                    className="w-5 h-5 accent-safety-deep shrink-0"
+                  />
+                  <span className="text-sm text-ink">
+                    Cobrar ISV (15%)
+                    <span className="block text-xs text-muted">Se calcula sobre el subtotal menos el descuento</span>
+                  </span>
+                </label>
+
                 <div className="rounded-2xl bg-white/60 border border-white/80 divide-y divide-brand-line text-sm">
                   <div className="flex justify-between px-4 py-2.5">
                     <span className="text-muted">
@@ -572,6 +593,12 @@ export default function CotizacionesPage() {
                     <div className="flex justify-between gap-3 px-4 py-2.5">
                       <span className="text-safety-deep">{labelDescuento(descTipoEfectivo, descValor)}</span>
                       <span className="text-safety-deep whitespace-nowrap">− {dinero(descMonto)}</span>
+                    </div>
+                  )}
+                  {conIsv && (
+                    <div className="flex justify-between px-4 py-2.5">
+                      <span className="text-muted">ISV 15%{descMonto > 0 ? ` sobre ${dinero(baseImponible)}` : ''}</span>
+                      <span className="text-ink whitespace-nowrap">+ {dinero(isvMonto)}</span>
                     </div>
                   )}
                   <div className="flex justify-between px-4 py-3">

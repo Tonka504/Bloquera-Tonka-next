@@ -172,7 +172,8 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
   const descuentoMonto = Number(factura.descuento_monto) || 0;
   const descuentoTipo: DescuentoTipo = factura.descuento_tipo || 'ninguno';
   const descuentoValor = Number(factura.descuento_valor) || 0;
-  const subtotal = Number(factura.subtotal) || totalVenta + descuentoMonto;
+  const isvMonto = Number(factura.isv_monto) || 0; // solo cotizaciones con ISV 15%
+  const subtotal = Number(factura.subtotal) || totalVenta + descuentoMonto - isvMonto;
   const cantidad = Number(factura.cantidad) || 0;
 
   const medidaDe = (texto: string) => {
@@ -474,6 +475,7 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
 
   let summaryRows = 2; // Subtotal + Total
   if (tieneDescuento) summaryRows += 1;
+  if (isvMonto > 0) summaryRows += 1;
   if (anticipo > 0) summaryRows += 1;
   const rowHS = 6.5;
   const summaryH = summaryRows * rowHS;
@@ -532,6 +534,9 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
   if (tieneDescuento) {
     // Etiqueta corta aquí (el detalle — automático/%/monto — ya se ve en el recuadro de descuento).
     drawSummaryRow('DESCUENTO', `- L ${fmt(descuentoMonto)}`, { textColor: GOLD, bold: true });
+  }
+  if (isvMonto > 0) {
+    drawSummaryRow('ISV 15%', `+ L ${fmt(isvMonto)}`, { textColor: MUTED });
   }
   drawSummaryRow(esCotizacion ? 'TOTAL' + (tieneDescuento ? ' CON DESCUENTO' : '') : 'TOTAL A PAGAR', `L ${fmt(totalVenta)}`, {
     bg: INK,
