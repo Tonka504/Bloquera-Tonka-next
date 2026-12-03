@@ -46,6 +46,11 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body className={`${cuerpo.variable} ${titulos.variable} ${cuerpo.className}`}>
+        {/* Pantalla de carga con el logo: solo al abrir la app instalada (ver globals.css) */}
+        <div className="pantalla-inicio" aria-hidden="true">
+          <span className="pantalla-inicio-logo" />
+          <span className="pantalla-inicio-nombre">Bloquera Tonka</span>
+        </div>
         {children}
         <Toaster
           position="top-center"

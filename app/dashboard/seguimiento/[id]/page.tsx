@@ -10,13 +10,14 @@ import {
   registrarEntregaAction,
   registrarAbonoAction,
   cerrarPedidoSeguimientoAction,
+  actualizarTelefonoSeguimientoAction,
   type PedidoSeguimientoDetalle,
   type MetodoPago,
 } from '../../../actions';
 import { generateEntregaPDF, generateAbonoPDF } from '../../../../lib/generateComprobantesPDF';
 import { METODOS_PAGO, dinero, entero, fechaCorta, hoyLocal, nombreBloque, estiloEstado } from '../formato';
 
-import { Cargando } from '../../../components/ui';
+import { Cargando, BotonesContacto } from '../../../components/ui';
 const inputCls =
   'field w-full py-2.5 text-base text-ink';
 const labelCls = 'block text-xs font-medium text-muted tracking-normal mb-1.5';
@@ -73,12 +74,36 @@ export default function PedidoSeguimientoPage() {
   useEffect(() => {
     let activo = true;
     getPedidoSeguimientoDetalle(id).then((result) => {
-      if (activo) aplicar(result);
+      if (!activo) return;
+      aplicar(result);
+      // "Abonar" desde la lista llega con ?abonar=1: abre el abono con el saldo ya puesto.
+      if (new URLSearchParams(window.location.search).get('abonar')) {
+        const p = result.data?.pedido;
+        if (p && !p.cerrado && p.saldo_pendiente > 0) {
+          setMontoAbono(p.saldo_pendiente.toFixed(2));
+          setShowAbono(true);
+        }
+        router.replace(`/dashboard/seguimiento/${id}`, { scroll: false });
+      }
     });
     return () => {
       activo = false;
     };
-  }, [id, aplicar]);
+  }, [id, aplicar, router]);
+
+  const editarTelefono = async () => {
+    if (!detalle) return;
+    const nuevo = window.prompt('Teléfono del cliente', detalle.pedido.telefono);
+    if (nuevo === null) return;
+    const result = await actualizarTelefonoSeguimientoAction(detalle.pedido.id, nuevo);
+    if (result.success && result.data) {
+      const telefono = result.data.telefono;
+      setDetalle((d) => (d ? { ...d, pedido: { ...d.pedido, telefono } } : d));
+      toast.success(telefono ? 'Teléfono guardado' : 'Teléfono borrado');
+    } else {
+      toast.error(result.message);
+    }
+  };
 
   if (loading) {
     return (
@@ -220,6 +245,19 @@ export default function PedidoSeguimientoPage() {
                 {pedido.estado}
               </span>
             )}
+          </div>
+          <div className="flex items-center gap-2 flex-wrap mt-3">
+            <BotonesContacto
+              telefono={pedido.telefono}
+              mensaje={
+                pedido.saldo_pendiente > 0
+                  ? `Estimado/a ${pedido.cliente}, le saluda Bloquera Tonka. Su pedido #${pedido.id} tiene un saldo pendiente de ${dinero(pedido.saldo_pendiente)}.`
+                  : `Estimado/a ${pedido.cliente}, le saluda Bloquera Tonka.`
+              }
+            />
+            <button onClick={editarTelefono} className="text-xs text-muted hover:text-safety-deep underline-offset-2 hover:underline">
+              {pedido.telefono ? `Tel. ${pedido.telefono} · cambiar` : '+ Agregar teléfono'}
+            </button>
           </div>
         </div>
         {!pedido.cerrado && (

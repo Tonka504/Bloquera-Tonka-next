@@ -1,4 +1,5 @@
 import { generateInvoicePDF } from './generateInvoicePDF';
+import { enlaceWhatsApp } from './telefono';
 
 const lps = (n: number) =>
   `L. ${Number(n || 0).toLocaleString('es-HN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -63,8 +64,6 @@ export async function compartirPorWhatsApp(datos: any): Promise<'compartido' | '
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   // Si se conoce el teléfono del cliente se abre directamente su chat (8 dígitos = número de Honduras).
-  const tel = String(datos.telefono || '').replace(/\D/g, '');
-  const destino = tel.length === 8 ? `504${tel}` : tel;
-  window.open(`https://wa.me/${destino}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
+  window.open(enlaceWhatsApp(datos.telefono || '', texto), '_blank', 'noopener');
   return 'descargado';
 }

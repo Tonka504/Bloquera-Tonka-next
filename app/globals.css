@@ -161,6 +161,14 @@ body {
   background-clip: content-box;
 }
 
+/* Filas de chips que se deslizan de lado: sin barra de desplazamiento visible */
+.sin-barra {
+  scrollbar-width: none;
+}
+.sin-barra::-webkit-scrollbar {
+  display: none;
+}
+
 input[type="date"]::-webkit-calendar-picker-indicator {
   opacity: 0.5;
   cursor: pointer;
@@ -716,6 +724,52 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 /* =====================================================================
    TELÉFONO
    ===================================================================== */
+
+/* Pantalla de carga: solo con la app instalada (display-mode standalone).
+   Se muestra al abrir y se desvanece sola; no bloquea los toques. */
+.pantalla-inicio {
+  display: none;
+}
+@media (display-mode: standalone) {
+  .pantalla-inicio {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    pointer-events: none;
+    background-color: var(--workspace);
+    background-image:
+      radial-gradient(45% 40% at 20% 15%, rgba(255, 168, 108, 0.55), transparent 70%),
+      radial-gradient(45% 40% at 85% 90%, rgba(255, 196, 120, 0.45), transparent 70%);
+    animation: splash-out 0.45s ease 0.75s forwards;
+  }
+  .pantalla-inicio-logo {
+    width: 96px;
+    height: 96px;
+    border-radius: 26px;
+    background: url("/icons/icon-192.png") center / cover;
+    box-shadow: 0 18px 40px -14px rgba(150, 80, 30, 0.6), 0 0 0 3px #fff;
+    animation: splash-logo 0.6s var(--ease-out) both;
+  }
+  .pantalla-inicio-nombre {
+    font-family: var(--font-display), system-ui, sans-serif;
+    font-weight: 700;
+    font-size: 1.15rem;
+    color: var(--ink);
+    animation: fade-in 0.5s ease 0.15s both;
+  }
+}
+@keyframes splash-out {
+  to { opacity: 0; visibility: hidden; }
+}
+@keyframes splash-logo {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: none; }
+}
 @media (max-width: 1023px) {
   /* Sin desplazamiento en la transición: un transform haría que el botón
      flotante (position: fixed) se ubique mal mientras dura la animación. */

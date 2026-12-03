@@ -4,7 +4,9 @@
  * app/globals.css; aquí solo se arman las piezas.
  */
 import Link from 'next/link';
+import { Phone, MessageCircle } from 'lucide-react';
 import type { LucideIcon, LucideProps } from 'lucide-react';
+import { numeroInternacional, enlaceLlamada, enlaceWhatsApp } from '../../lib/telefono';
 
 /* ------------------------------------------------------------------ */
 /* Iconos propios de la bloquera (mismo trazo que lucide)              */
@@ -285,17 +287,17 @@ export function IndicadorConsola({
   const contenido = (
     <>
       <div className="flex items-start justify-between gap-3">
-        <span className={`icon-plate w-10 h-10 rounded-full ${t.icono}`}>
+        <span className={`icon-plate w-9 h-9 sm:w-10 sm:h-10 rounded-full ${t.icono}`}>
           <Icono size={18} strokeWidth={1.9} />
         </span>
-        {chip && <span className={`badge ${t.chip}`}>{chip}</span>}
+        {chip && <span className={`badge ${t.chip} max-w-[60%] overflow-hidden text-ellipsis`}>{chip}</span>}
       </div>
-      <div className="mt-4 flex items-end justify-between gap-3">
+      <div className="mt-3 sm:mt-4 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-display text-[1.75rem] leading-none text-ink tabular-nums truncate">{valor}</p>
-          <p className="text-sm font-medium text-muted mt-1.5">{etiqueta}</p>
+          <p className="font-display text-[1.2rem] sm:text-[1.75rem] leading-none text-ink tabular-nums truncate">{valor}</p>
+          <p className="text-xs sm:text-sm font-medium text-muted mt-1.5 leading-tight">{etiqueta}</p>
         </div>
-        {serie && serie.length > 1 && <MiniGrafica serie={serie} color={t.linea} className="w-24 h-9 shrink-0" />}
+        {serie && serie.length > 1 && <MiniGrafica serie={serie} color={t.linea} className="hidden sm:block w-24 h-9 shrink-0" />}
       </div>
       {progreso !== undefined && (
         <div className="mt-3 progress-track h-1.5">
@@ -307,7 +309,7 @@ export function IndicadorConsola({
   );
 
   const clase =
-    'group relative block glass rounded-[20px] p-5 animate-[rise-in_.5s_cubic-bezier(.2,.8,.2,1)_backwards] ' +
+    'group relative block glass rounded-[20px] p-4 sm:p-5 min-w-0 animate-[rise-in_.5s_cubic-bezier(.2,.8,.2,1)_backwards] ' +
     'transition-[transform,box-shadow,background] duration-300 hover:-translate-y-1 hover:bg-white/80 hover:shadow-[var(--shadow-2)]';
   const estilo = { animationDelay: `${retraso}s` };
 
@@ -319,5 +321,43 @@ export function IndicadorConsola({
     <div className={clase} style={estilo}>
       {contenido}
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Llamar / WhatsApp al cliente con un toque                            */
+/* ------------------------------------------------------------------ */
+
+/** Botones para llamar o escribir por WhatsApp. No muestra nada si no hay teléfono. */
+export function BotonesContacto({
+  telefono,
+  mensaje = '',
+  compacto = false,
+}: {
+  telefono: string;
+  mensaje?: string;
+  compacto?: boolean;
+}) {
+  if (!numeroInternacional(telefono)) return null;
+  const tam = compacto ? 16 : 17;
+  const cls = compacto ? 'btn-icon p-1.5' : 'btn btn-secondary px-3.5 py-2 text-xs';
+  return (
+    <>
+      <a href={enlaceLlamada(telefono)} className={cls} title={`Llamar al ${telefono}`} aria-label="Llamar al cliente">
+        <Phone size={tam} strokeWidth={1.7} />
+        {!compacto && 'Llamar'}
+      </a>
+      <a
+        href={enlaceWhatsApp(telefono, mensaje)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`${cls} text-ok-deep`}
+        title="Escribir por WhatsApp"
+        aria-label="Escribir por WhatsApp al cliente"
+      >
+        <MessageCircle size={tam} strokeWidth={1.7} />
+        {!compacto && 'WhatsApp'}
+      </a>
+    </>
   );
 }

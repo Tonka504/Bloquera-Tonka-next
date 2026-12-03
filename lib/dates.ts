@@ -11,6 +11,26 @@ export function rangoMesActual(): { fechaDesde: string; fechaHasta: string } {
   };
 }
 
+export type RangoRapido = 'hoy' | 'semana' | 'mes' | 'mesPasado';
+
+/** Rangos de un toque: hoy, esta semana (desde el lunes), este mes y el mes pasado. */
+export function rangoRapido(tipo: RangoRapido): { fechaDesde: string; fechaHasta: string } {
+  const hoy = new Date();
+  if (tipo === 'hoy') return { fechaDesde: formatFechaISO(hoy), fechaHasta: formatFechaISO(hoy) };
+  if (tipo === 'semana') {
+    const lunes = new Date(hoy);
+    lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7));
+    return { fechaDesde: formatFechaISO(lunes), fechaHasta: formatFechaISO(hoy) };
+  }
+  if (tipo === 'mesPasado') {
+    return {
+      fechaDesde: formatFechaISO(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)),
+      fechaHasta: formatFechaISO(new Date(hoy.getFullYear(), hoy.getMonth(), 0)),
+    };
+  }
+  return rangoMesActual();
+}
+
 function formatFechaISO(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
