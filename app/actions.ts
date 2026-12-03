@@ -2168,7 +2168,7 @@ export async function getCotizaciones(): Promise<ServerResult<Cotizacion[]>> {
   }
 }
 
-export async function crearCotizacionAction(c: {
+type DatosCotizacion = {
   fecha: string;
   cliente: string;
   rtn?: string;
@@ -2180,7 +2180,19 @@ export async function crearCotizacionAction(c: {
   descuento_valor: number;
   isv?: boolean;
   observaciones?: string;
-}): Promise<ServerResult<Cotizacion>> {
+};
+
+export async function crearCotizacionAction(c: DatosCotizacion): Promise<ServerResult<Cotizacion>> {
+  return guardarCotizacion(c);
+}
+
+export async function actualizarCotizacionAction(id: number, c: DatosCotizacion): Promise<ServerResult<Cotizacion>> {
+  if (!Number.isInteger(id) || id <= 0) return { success: false, message: 'Número de cotización inválido' };
+  return guardarCotizacion(c, id);
+}
+
+// Crea (sin id) o modifica (con id) una cotización: valida y recalcula todo en el servidor.
+async function guardarCotizacion(c: DatosCotizacion, id?: number): Promise<ServerResult<Cotizacion>> {
   const texto = (v?: string) => String(v || '').trim();
   const cliente = texto(c.cliente);
 
@@ -2237,6 +2249,30 @@ export async function crearCotizacionAction(c: {
   const total = (baseCentavos + isvCentavos) / 100;
 
   try {
+    if (id) {
+      // Al modificar se escriben siempre las columnas del ISV (para poder quitarlo);
+      // si falta la migración y no se cobra ISV, se guarda sin ellas.
+      const actualizar = (conColumnasIsv: boolean) => sql`
+        UPDATE cotizaciones SET
+          fecha = ${c.fecha}, cliente = ${cliente}, rtn = ${texto(c.rtn)}, identidad = ${texto(c.identidad)},
+          telefono = ${texto(c.telefono)}, direccion = ${texto(c.direccion)}, items = ${sql.json(items as any)},
+          subtotal = ${subtotal}, descuento_tipo = ${descuentoTipo}, descuento_valor = ${descuentoValor},
+          descuento_monto = ${descuentoCentavos / 100}, total = ${total}, observaciones = ${texto(c.observaciones)}
+          ${conColumnasIsv ? sql`, isv_aplica = ${isv}, isv_monto = ${isvCentavos / 100}` : sql``}
+        WHERE id = ${id}
+        RETURNING ${columnasCotizacion()}
+      `;
+      let rows;
+      try {
+        rows = await actualizar(true);
+      } catch (error: any) {
+        if (isv || error?.code !== '42703') throw error;
+        rows = await actualizar(false);
+      }
+      if (rows.length === 0) return { success: false, message: 'Cotización no encontrada' };
+      return { success: true, data: mapCotizacion(rows[0]) };
+    }
+
     // Las columnas del ISV solo se escriben cuando se cobra, así las cotizaciones
     // sin ISV se siguen guardando aunque falte la migración.
     const rows = await sql`
@@ -2258,8 +2294,8 @@ export async function crearCotizacionAction(c: {
       return { success: false, message: 'Falta activar el ISV en la base de datos (ejecute sql/2026-12-03_isv_cotizaciones.sql en Neon).' };
     }
     if (faltaMigracionCotizaciones(error)) return { success: false, message: MENSAJE_SIN_TABLA_COTIZACIONES };
-    console.error('Error en crearCotizacionAction:', error);
-    return { success: false, message: 'Error al guardar la cotización' };
+    console.error('Error en guardarCotizacion:', error);
+    return { success: false, message: id ? 'Error al modificar la cotización' : 'Error al guardar la cotización' };
   }
 }
 
