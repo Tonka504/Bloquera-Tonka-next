@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Plus, X, Truck, Wallet, Printer, Package, CheckCircle2, ReceiptText } from 'lucide-react';
+import { ArrowLeft, Plus, X, Truck, Wallet, Printer, Package, CheckCircle2, ReceiptText, Phone } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   getPedidoSeguimientoDetalle,
@@ -54,6 +54,7 @@ export default function PedidoSeguimientoPage() {
 
   const [showEntrega, setShowEntrega] = useState(false);
   const [showAbono, setShowAbono] = useState(false);
+  const [showTelefono, setShowTelefono] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [cantidadEntrega, setCantidadEntrega] = useState('');
   const [montoAbono, setMontoAbono] = useState('');
@@ -91,14 +92,18 @@ export default function PedidoSeguimientoPage() {
     };
   }, [id, aplicar, router]);
 
-  const editarTelefono = async () => {
+  // Ventana propia para el teléfono (window.prompt no siempre aparece con la app instalada).
+  const guardarTelefono = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
     if (!detalle) return;
-    const nuevo = window.prompt('Teléfono del cliente', detalle.pedido.telefono);
-    if (nuevo === null) return;
+    const nuevo = (e.currentTarget.elements.namedItem('telefono') as HTMLInputElement).value;
+    setGuardando(true);
     const result = await actualizarTelefonoSeguimientoAction(detalle.pedido.id, nuevo);
+    setGuardando(false);
     if (result.success && result.data) {
       const telefono = result.data.telefono;
       setDetalle((d) => (d ? { ...d, pedido: { ...d.pedido, telefono } } : d));
+      setShowTelefono(false);
       toast.success(telefono ? 'Teléfono guardado' : 'Teléfono borrado');
     } else {
       toast.error(result.message);
@@ -255,8 +260,21 @@ export default function PedidoSeguimientoPage() {
                   : `Estimado/a ${pedido.cliente}, le saluda Bloquera Tonka.`
               }
             />
-            <button onClick={editarTelefono} className="text-xs text-muted hover:text-safety-deep underline-offset-2 hover:underline">
-              {pedido.telefono ? `Tel. ${pedido.telefono} · cambiar` : '+ Agregar teléfono'}
+            <button
+              onClick={() => setShowTelefono(true)}
+              className={
+                pedido.telefono
+                  ? 'text-xs text-muted hover:text-safety-deep underline-offset-2 hover:underline px-1 py-2'
+                  : 'btn btn-secondary px-3.5 py-2 text-xs'
+              }
+            >
+              {pedido.telefono ? (
+                `Tel. ${pedido.telefono} · cambiar`
+              ) : (
+                <>
+                  <Phone size={15} strokeWidth={1.7} /> Agregar teléfono
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -688,6 +706,46 @@ export default function PedidoSeguimientoPage() {
                   className="btn btn-primary flex-1 py-3 text-sm tracking-wide"
                 >
                   {guardando ? 'Guardando...' : 'Registrar entrega'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========== MODAL TELÉFONO DEL CLIENTE ========== */}
+      {showTelefono && (
+        <div className="modal-backdrop fixed inset-0 bg-graphite/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white w-full max-w-md">
+            <div className="flex items-center justify-between px-8 pt-8 pb-4">
+              <div>
+                <h3 className="font-display text-2xl text-ink">Teléfono del cliente</h3>
+                <p className="text-sm text-muted mt-1">{pedido.cliente}</p>
+              </div>
+              <button onClick={() => setShowTelefono(false)} className="text-muted hover:text-ink transition-colors">
+                <X size={20} strokeWidth={1.6} />
+              </button>
+            </div>
+            <form onSubmit={guardarTelefono} className="px-8 pb-8 space-y-5">
+              <div>
+                <label className={labelCls}>Teléfono</label>
+                <input
+                  name="telefono"
+                  type="tel"
+                  inputMode="tel"
+                  autoFocus
+                  defaultValue={pedido.telefono}
+                  className={inputCls}
+                  placeholder="Ej: 9999-9999"
+                />
+                <p className="text-xs text-faint mt-1.5">Déjelo vacío para borrarlo.</p>
+              </div>
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setShowTelefono(false)} className="btn btn-secondary flex-1 py-3 text-sm">
+                  Cancelar
+                </button>
+                <button type="submit" disabled={guardando} className="btn btn-primary flex-1 py-3 text-sm tracking-wide">
+                  {guardando ? 'Guardando...' : 'Guardar'}
                 </button>
               </div>
             </form>
