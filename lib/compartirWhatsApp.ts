@@ -22,7 +22,7 @@ export function mensajeWhatsApp(datos: any): string {
     ? [
         `Estimado/a ${datos.cliente}, le saluda Bloquera Tonka.`,
         `Le compartimos su cotización por ${detalle}.`,
-        Number(datos.isv_monto) > 0 ? `Total: ${lps(total)} (incluye ISV 15%: ${lps(datos.isv_monto)})` : `Total: ${lps(total)}`,
+        Number(datos.isv_monto) > 0 ? `Total: ${lps(total)} (con ISV 15%: ${lps(datos.isv_monto)})` : `Total: ${lps(total)}`,
         '',
         'Quedamos atentos para confirmar su pedido.',
       ]

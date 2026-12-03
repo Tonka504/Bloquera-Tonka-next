@@ -15,7 +15,7 @@ import {
 import { generateInvoicePDF } from '../../../lib/generateInvoicePDF';
 import { compartirPorWhatsApp } from '../../../lib/compartirWhatsApp';
 import { enlaceLlamada } from '../../../lib/telefono';
-import { isvIncluido } from '../../../lib/isv';
+import { isvCotizacion, isvUnitario, precioConIsv } from '../../../lib/isv';
 import { calcularDescuento, labelDescuento, UMBRAL_DESCUENTO_AUTOMATICO, type DescuentoTipo } from '../../../lib/descuento';
 import { dinero, entero, fechaCorta, hoyLocal } from '../seguimiento/formato';
 import { Cargando, IconoBloque } from '../../components/ui';
@@ -134,9 +134,15 @@ export default function CotizacionesPage() {
   // Mientras no se toque el descuento a mano, se sugiere el automático con más de 500 bloques.
   const descTipoEfectivo: DescuentoTipo = descTocado ? descTipo : bloques > UMBRAL_DESCUENTO_AUTOMATICO ? 'automatico' : 'ninguno';
   const descMonto = Math.round(calcularDescuento(subtotal, bloques, descTipoEfectivo, descValor) * 100) / 100;
-  const total = Math.round((subtotal - descMonto) * 100) / 100;
-  // El precio ya incluye el ISV: solo se desglosa cuánto del total es impuesto.
-  const isvMonto = conIsv ? isvIncluido(total) : 0;
+  // El ISV se suma sobre el precio (los precios se escriben sin impuesto).
+  const isvMonto = conIsv
+    ? isvCotizacion(
+        filas.map((f) => ({ cantidad: parseFloat(f.cantidad) || 0, precio_unitario: parseFloat(f.precio) || 0 })),
+        subtotal,
+        descMonto
+      )
+    : 0;
+  const total = Math.round((subtotal - descMonto + isvMonto) * 100) / 100;
 
   const abrirModal = () => {
     setFilas([nuevaFila('bloque_de_4"', config)]);
@@ -333,7 +339,7 @@ export default function CotizacionesPage() {
                         {c.descuento_monto > 0 && (
                           <p className="text-[11px] text-safety-deep mt-0.5">−{dinero(c.descuento_monto)} desc.</p>
                         )}
-                        {c.isv_monto > 0 && <p className="text-[11px] text-muted mt-0.5">incl. ISV {dinero(c.isv_monto)}</p>}
+                        {c.isv_monto > 0 && <p className="text-[11px] text-muted mt-0.5">con ISV {dinero(c.isv_monto)}</p>}
                       </div>
                     </td>
                     <td data-celda="acciones" className="px-5 py-4 align-top">
@@ -495,9 +501,17 @@ export default function CotizacionesPage() {
                         />
                       </div>
                       <div className="col-span-2 sm:col-span-3 text-right sm:pb-2.5">
-                        <p className="text-[11px] text-muted">Total</p>
-                        <p className="font-semibold text-ink tabular-nums">{dinero(totalFila(f))}</p>
+                        <p className="text-[11px] text-muted">{conIsv ? 'Total con ISV' : 'Total'}</p>
+                        <p className="font-semibold text-ink tabular-nums">
+                          {dinero(conIsv ? Math.round(precioConIsv(parseFloat(f.precio) || 0) * (parseFloat(f.cantidad) || 0) * 100) / 100 : totalFila(f))}
+                        </p>
                       </div>
+                      {conIsv && parseFloat(f.precio) > 0 && (
+                        <p className="col-span-2 sm:col-span-12 text-xs text-ink-soft -mt-1">
+                          Precio con ISV: {dinero(parseFloat(f.precio))} + {dinero(isvUnitario(parseFloat(f.precio)))} de ISV ={' '}
+                          <span className="font-semibold text-ink">{dinero(precioConIsv(parseFloat(f.precio)))}</span> c/u
+                        </p>
+                      )}
 
                       {f.tipo === 'arena_m3' && (
                         <div className="col-span-2 sm:col-span-12">
@@ -577,8 +591,8 @@ export default function CotizacionesPage() {
                     className="w-5 h-5 accent-safety-deep shrink-0"
                   />
                   <span className="text-sm text-ink">
-                    Con ISV (15%) incluido en el precio
-                    <span className="block text-xs text-muted">El PDF desglosa sub total e ISV de cada producto. Desmárquelo si no lleva impuesto.</span>
+                    Agregar ISV (15%) sobre el precio
+                    <span className="block text-xs text-muted">Escriba los precios sin impuesto; el 15% se suma a cada producto. Desmárquelo si no lleva impuesto.</span>
                   </span>
                 </label>
 
@@ -597,8 +611,8 @@ export default function CotizacionesPage() {
                   )}
                   {conIsv && (
                     <div className="flex justify-between px-4 py-2.5">
-                      <span className="text-muted">ISV 15% incluido</span>
-                      <span className="text-ink whitespace-nowrap">{dinero(isvMonto)}</span>
+                      <span className="text-muted">ISV 15%</span>
+                      <span className="text-ink whitespace-nowrap">+ {dinero(isvMonto)}</span>
                     </div>
                   )}
                   <div className="flex justify-between px-4 py-3">
