@@ -15,7 +15,7 @@ import {
 import { generateInvoicePDF } from '../../../lib/generateInvoicePDF';
 import { compartirPorWhatsApp } from '../../../lib/compartirWhatsApp';
 import { enlaceLlamada } from '../../../lib/telefono';
-import { isvCotizacion } from '../../../lib/isv';
+import { isvCotizacion, isvUnitario, precioConIsv } from '../../../lib/isv';
 import { calcularDescuento, labelDescuento, UMBRAL_DESCUENTO_AUTOMATICO, type DescuentoTipo } from '../../../lib/descuento';
 import { dinero, entero, fechaCorta, hoyLocal } from '../seguimiento/formato';
 import { Cargando, IconoBloque } from '../../components/ui';
@@ -501,9 +501,17 @@ export default function CotizacionesPage() {
                         />
                       </div>
                       <div className="col-span-2 sm:col-span-3 text-right sm:pb-2.5">
-                        <p className="text-[11px] text-muted">Total</p>
-                        <p className="font-semibold text-ink tabular-nums">{dinero(totalFila(f))}</p>
+                        <p className="text-[11px] text-muted">{conIsv ? 'Total con ISV' : 'Total'}</p>
+                        <p className="font-semibold text-ink tabular-nums">
+                          {dinero(conIsv ? Math.round(precioConIsv(parseFloat(f.precio) || 0) * (parseFloat(f.cantidad) || 0) * 100) / 100 : totalFila(f))}
+                        </p>
                       </div>
+                      {conIsv && parseFloat(f.precio) > 0 && (
+                        <p className="col-span-2 sm:col-span-12 text-xs text-ink-soft -mt-1">
+                          Precio con ISV: {dinero(parseFloat(f.precio))} + {dinero(isvUnitario(parseFloat(f.precio)))} de ISV ={' '}
+                          <span className="font-semibold text-ink">{dinero(precioConIsv(parseFloat(f.precio)))}</span> c/u
+                        </p>
+                      )}
 
                       {f.tipo === 'arena_m3' && (
                         <div className="col-span-2 sm:col-span-12">
