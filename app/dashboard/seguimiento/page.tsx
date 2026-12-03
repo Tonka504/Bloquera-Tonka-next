@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Search, X, ClipboardList, ArrowRight, Truck, Trash2, AlertTriangle } from 'lucide-react';
+import { Plus, Search, X, ClipboardList, ArrowRight, Truck, Trash2, AlertTriangle, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   getPedidosSeguimiento,
@@ -15,7 +15,7 @@ import {
 } from '../../actions';
 import { TIPOS_BLOQUE, dinero, entero, fechaCorta, hoyLocal, nombreBloque, estiloEstado } from './formato';
 
-import { Cargando } from '../../components/ui';
+import { Cargando, BotonesContacto } from '../../components/ui';
 // "Facturados" muestra los pedidos ya cerrados (entregados, pagados y con factura);
 // los demás filtros solo muestran pedidos activos.
 const FILTROS = ['Todos', 'Pendiente', 'En proceso', 'Entregado', 'Pagado', 'Finalizado', 'Facturados'] as const;
@@ -121,6 +121,7 @@ export default function SeguimientoPage() {
       cantidad_total: cant,
       precio_unitario: prec,
       observaciones: (form.elements.namedItem('observaciones') as HTMLTextAreaElement).value,
+      telefono: (form.elements.namedItem('telefono') as HTMLInputElement).value,
     });
     setGuardando(false);
 
@@ -180,16 +181,16 @@ export default function SeguimientoPage() {
       </div>
 
       {/* Resumen */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 kpi-grid mb-9">
-        <div className="px-6 py-5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 kpi-grid !gap-3 sm:!gap-4 mb-7 sm:mb-9">
+        <div className="px-4 py-4 sm:px-6 sm:py-5">
           <p className="text-[11px] text-muted tracking-normal mb-1">Pedidos activos</p>
           <p className="font-display text-2xl text-ink">{entero(totales.activos)}</p>
         </div>
-        <div className="px-6 py-5">
+        <div className="px-4 py-4 sm:px-6 sm:py-5">
           <p className="text-[11px] text-muted tracking-normal mb-1">Bloques por entregar</p>
           <p className="font-display text-2xl text-ink">{entero(totales.bloquesPendientes)}</p>
         </div>
-        <div className="px-6 py-5">
+        <div className="col-span-2 sm:col-span-1 px-4 py-4 sm:px-6 sm:py-5">
           <p className="text-[11px] text-muted tracking-normal mb-1">Saldo por cobrar</p>
           <p className="font-display text-2xl text-alert-deep">{dinero(totales.saldo)}</p>
         </div>
@@ -223,7 +224,7 @@ export default function SeguimientoPage() {
             className="field w-full pl-9 py-2.5 text-sm"
           />
         </div>
-        <div className="flex gap-1.5 overflow-x-auto -mx-4 px-4 pb-1 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap sm:overflow-visible">
+        <div className="flex gap-1.5 overflow-x-auto sin-barra -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap sm:overflow-visible">
           {FILTROS.map((f) => (
             <button
               key={f}
@@ -316,12 +317,31 @@ export default function SeguimientoPage() {
                       )}
                     </td>
                     <td data-celda="acciones" className="px-5 py-4">
-                      <div className="flex items-center justify-center gap-2">
+                      <div className="flex items-center justify-center gap-2 flex-wrap">
+                        <BotonesContacto
+                          telefono={p.telefono}
+                          compacto
+                          mensaje={
+                            p.saldo_pendiente > 0
+                              ? `Estimado/a ${p.cliente}, le saluda Bloquera Tonka. Su pedido #${p.id} tiene un saldo pendiente de ${dinero(p.saldo_pendiente)}.`
+                              : `Estimado/a ${p.cliente}, le saluda Bloquera Tonka.`
+                          }
+                        />
+                        {!p.cerrado && p.saldo_pendiente > 0 && (
+                          <Link
+                            href={`/dashboard/seguimiento/${p.id}?abonar=1`}
+                            className="btn btn-success inline-flex items-center gap-1 text-xs tracking-wide px-3 py-1.5 whitespace-nowrap"
+                            title="Registrar un abono a este pedido"
+                          >
+                            <Wallet size={13} /> Abonar
+                          </Link>
+                        )}
                         <Link
                           href={`/dashboard/seguimiento/${p.id}`}
                           className="btn btn-secondary inline-flex items-center gap-1.5 text-xs tracking-wide px-3 py-1.5 whitespace-nowrap"
                         >
-                          Gestionar pedido <ArrowRight size={13} />
+                          <span className="md:hidden">Ver</span>
+                          <span className="hidden md:inline">Gestionar pedido</span> <ArrowRight size={13} />
                         </Link>
                         {!p.cerrado && (
                           <button
@@ -429,6 +449,11 @@ export default function SeguimientoPage() {
               <div>
                 <label className={labelCls}>Cliente *</label>
                 <input name="cliente" required className={inputCls} placeholder="Nombre completo del cliente" />
+              </div>
+
+              <div>
+                <label className={labelCls}>Teléfono</label>
+                <input name="telefono" type="tel" inputMode="tel" className={inputCls} placeholder="Opcional · Ej: 9999-9999" />
               </div>
 
               <div className="grid grid-cols-2 gap-6">

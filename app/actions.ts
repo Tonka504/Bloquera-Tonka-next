@@ -175,6 +175,27 @@ async function hayCierreSeguimiento(): Promise<boolean> {
   return cierreDisponible;
 }
 
+// --- Teléfono del cliente en Seguimiento (sql/2026-12-03_telefono_seguimiento.sql) ---
+// Opcional: si la columna aún no existe, todo funciona igual sin teléfono.
+let telefonoDisponible = false;
+async function hayTelefonoSeguimiento(): Promise<boolean> {
+  if (telefonoDisponible) return true;
+  try {
+    const [r] = await sql`
+      SELECT COUNT(*)::int AS n
+      FROM information_schema.columns
+      WHERE table_name = 'pedidos_seguimiento' AND column_name = 'telefono'
+    `;
+    telefonoDisponible = Number((r as any)?.n) === 1;
+  } catch (e) {
+    console.log('Error revisando columna telefono:', e);
+  }
+  return telefonoDisponible;
+}
+const columnaTelefono = (hay: boolean) => (hay ? sql`p.telefono,` : sql`''::text AS telefono,`);
+// Solo dígitos y los signos habituales; máximo 20 caracteres.
+const limpiarTelefono = (t: unknown) => String(t || '').replace(/[^\d+\-\s]/g, '').trim().slice(0, 20);
+
 // Filtro para sumas de ventas: deja fuera las facturas generadas desde Seguimiento.
 const sinSeguimiento = (cierre: boolean) => (cierre ? sql`AND seguimiento_id IS NULL` : sql``);
 
@@ -187,6 +208,7 @@ export type MetodoPago = 'Efectivo' | 'Transferencia' | 'Tarjeta' | 'Otro';
 export type PedidoSeguimiento = {
   id: number;
   cliente: string;
+  telefono: string; // '' si no se registró
   fecha: string; // YYYY-MM-DD
   tipo_bloque: string; // misma clave que inventario.tipo, ej. 'bloque_de_4"'
   cantidad_total: number;
@@ -1485,6 +1507,7 @@ function calcularPedidoSeguimiento(row: any): PedidoSeguimiento {
   return {
     id: Number(row.id),
     cliente: row.cliente,
+    telefono: row.telefono || '',
     fecha: row.fecha,
     tipo_bloque: row.tipo_bloque,
     cantidad_total,
@@ -1512,12 +1535,13 @@ const columnasCierre = (cierre: boolean) =>
 
 export async function getPedidosSeguimiento(): Promise<ServerResult<PedidoSeguimiento[]>> {
   try {
-    const cierre = await hayCierreSeguimiento();
+    const [cierre, tel] = await Promise.all([hayCierreSeguimiento(), hayTelefonoSeguimiento()]);
     const rows = await sql`
       SELECT
         p.id, p.cliente, TO_CHAR(p.fecha, 'YYYY-MM-DD') AS fecha, p.tipo_bloque,
         p.cantidad_total, p.precio_unitario, p.total, p.observaciones,
         ${columnasCierre(cierre)}
+        ${columnaTelefono(tel)}
         COALESCE(e.entregado, 0) AS cantidad_entregada,
         COALESCE(a.abonado, 0) AS total_abonado
       FROM pedidos_seguimiento p
@@ -1544,12 +1568,13 @@ export async function getPedidoSeguimientoDetalle(
       return { success: false, message: 'Número de pedido inválido' };
     }
 
-    const cierre = await hayCierreSeguimiento();
+    const [cierre, tel] = await Promise.all([hayCierreSeguimiento(), hayTelefonoSeguimiento()]);
     const rows = await sql`
       SELECT
         p.id, p.cliente, TO_CHAR(p.fecha, 'YYYY-MM-DD') AS fecha, p.tipo_bloque,
         p.cantidad_total, p.precio_unitario, p.total, p.observaciones,
         ${columnasCierre(cierre)}
+        ${columnaTelefono(tel)}
         (SELECT COALESCE(SUM(cantidad), 0) FROM entregas_pedido WHERE pedido_id = p.id) AS cantidad_entregada,
         (SELECT COALESCE(SUM(monto), 0) FROM abonos_pedido WHERE pedido_id = p.id) AS total_abonado
       FROM pedidos_seguimiento p
@@ -1612,6 +1637,7 @@ export async function crearPedidoSeguimientoAction(pedido: {
   cantidad_total: number;
   precio_unitario: number;
   observaciones?: string;
+  telefono?: string;
 }): Promise<ServerResult<{ id: number }>> {
   try {
     const cliente = String(pedido.cliente || '').trim();
@@ -1639,10 +1665,38 @@ export async function crearPedidoSeguimientoAction(pedido: {
          ${precioCentavos / 100}, ${total}, ${String(pedido.observaciones || '').trim()})
       RETURNING id
     `;
-    return { success: true, data: { id: Number((rows[0] as any).id) } };
+    const nuevoId = Number((rows[0] as any).id);
+    const telefono = limpiarTelefono(pedido.telefono);
+    if (telefono && (await hayTelefonoSeguimiento())) {
+      await sql`UPDATE pedidos_seguimiento SET telefono = ${telefono} WHERE id = ${nuevoId}`;
+    }
+    return { success: true, data: { id: nuevoId } };
   } catch (error) {
     console.error('Error en crearPedidoSeguimientoAction:', error);
     return { success: false, message: 'Error al crear el pedido' };
+  }
+}
+
+export async function actualizarTelefonoSeguimientoAction(
+  id: number,
+  telefono: string
+): Promise<ServerResult<{ telefono: string }>> {
+  try {
+    if (!(await hayTelefonoSeguimiento())) {
+      return {
+        success: false,
+        message: 'Falta ejecutar la migración sql/2026-12-03_telefono_seguimiento.sql en la base de datos',
+      };
+    }
+    const limpio = limpiarTelefono(telefono);
+    const rows = await sql`
+      UPDATE pedidos_seguimiento SET telefono = ${limpio} WHERE id = ${id} RETURNING id
+    `;
+    if (rows.length === 0) return { success: false, message: 'Pedido no encontrado' };
+    return { success: true, data: { telefono: limpio } };
+  } catch (error) {
+    console.error('Error en actualizarTelefonoSeguimientoAction:', error);
+    return { success: false, message: 'Error al guardar el teléfono' };
   }
 }
 

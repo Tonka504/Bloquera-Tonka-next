@@ -197,7 +197,7 @@ export default function Dashboard() {
               onFechaHasta={cambiarHasta}
             />
           </div>
-          <Link href="/dashboard/seguimiento" className="btn btn-primary px-5 py-3 text-sm">
+          <Link href="/dashboard/seguimiento" className="btn btn-primary fab-movil px-5 py-3 text-sm">
             <Plus size={16} strokeWidth={2.2} /> Nuevo pedido
           </Link>
         </div>
@@ -211,7 +211,7 @@ export default function Dashboard() {
         <div className="space-y-6">
           {/* ---------------- Tarjeta principal + agenda ---------------- */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <section className="relative lg:col-span-2 overflow-hidden rounded-[26px] p-6 sm:p-8 text-white bg-[image:var(--grad-hero)] border border-white/40 shadow-[0_30px_60px_-28px_rgba(226,92,70,.75)] animate-[rise-in_.5s_cubic-bezier(.2,.8,.2,1)_backwards]">
+            <section className="relative lg:col-span-2 overflow-hidden rounded-[26px] p-5 sm:p-8 text-white bg-[image:var(--grad-hero)] border border-white/40 shadow-[0_30px_60px_-28px_rgba(226,92,70,.75)] animate-[rise-in_.5s_cubic-bezier(.2,.8,.2,1)_backwards]">
               <div className="absolute -right-16 -top-20 w-72 h-72 rounded-full bg-white/20 blur-2xl pointer-events-none" />
               <div className="absolute left-1/3 -bottom-28 w-80 h-80 rounded-full bg-[#ffd39a]/25 blur-3xl pointer-events-none" />
 
@@ -220,13 +220,14 @@ export default function Dashboard() {
                   <span className="inline-flex items-center gap-2 rounded-full bg-white/20 border border-white/35 backdrop-blur-md px-3 py-1 text-xs font-semibold">
                     <span className="w-1.5 h-1.5 rounded-full bg-white" /> Resumen del periodo
                   </span>
-                  <h2 className="font-display text-[1.75rem] sm:text-[2.1rem] leading-[1.1] mt-4">
+                  <h2 className="font-display text-[1.45rem] sm:text-[2.1rem] leading-[1.1] mt-4">
                     {op.produccionPeriodo > 0
                       ? `Tu planta produjo ${entero(op.produccionPeriodo)} bloques este periodo`
                       : 'Tu bloquera, de un vistazo'}
                   </h2>
                   <p className="text-white/85 text-sm mt-2 max-w-lg">
-                    Vendiste {dinero(resumen.ventas)} y has cobrado {dinero(op.dineroRecibido)}. Gastos del periodo:{' '}
+                    Vendiste {dinero(resumen.ventas)} y has cobrado {dinero(op.dineroRecibido)}
+                    <span className="md:hidden"> ({pctCobrado}%)</span>. Gastos del periodo:{' '}
                     {dinero(resumen.gastos)}.
                   </p>
 
@@ -259,7 +260,7 @@ export default function Dashboard() {
                   </div>
                 </div>
 
-                <div className="flex md:flex-col items-center gap-3 md:pr-2">
+                <div className="hidden md:flex md:flex-col items-center gap-3 md:pr-2">
                   <AnilloProgreso porcentaje={pctCobrado} tamano={150} grosor={12} claro>
                     <span className="font-display text-3xl leading-none">{pctCobrado}%</span>
                     <span className="text-[11px] text-white/85 mt-1">cobrado</span>
@@ -323,7 +324,7 @@ export default function Dashboard() {
           </div>
 
           {/* ---------------- Indicadores principales ---------------- */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
             <IndicadorConsola
               etiqueta="Ventas del periodo"
               valor={dinero(resumen.ventas)}
@@ -368,7 +369,7 @@ export default function Dashboard() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
             <IndicadorConsola
               etiqueta="Producción del día"
               valor={`${entero(op.produccionHoy)} und`}
@@ -414,7 +415,7 @@ export default function Dashboard() {
               {resumen.ventasPorMes.length === 0 ? (
                 <div className="text-center py-12 text-faint text-sm">No hay datos de ventas</div>
               ) : (
-                <div className="relative h-56 pt-6">
+                <div className="relative h-40 sm:h-56 pt-6">
                   <div className="absolute inset-x-0 top-6 bottom-7 flex flex-col justify-between pointer-events-none">
                     {[0, 1, 2, 3].map((i) => (
                       <span key={i} className="h-px border-t border-dashed border-[rgba(31,35,40,.08)]" />

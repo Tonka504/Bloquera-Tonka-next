@@ -16,7 +16,9 @@ import {
   LogOut,
   Menu,
   X,
+  ArrowLeft,
 } from 'lucide-react';
+import { AvisoSinConexion, DeslizarParaActualizar, VibrarAlGuardar } from '../components/AppMovil';
 
 // Nota: "Configuración" se ocultó del menú a pedido — la ruta
 // /dashboard/config sigue existiendo, solo no aparece en la navegación.
@@ -59,6 +61,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [pathname]);
 
   const actual = [...menuItems, ...otrasRutas].find((item) => esRutaActiva(pathname, item.href)) || menuItems[0];
+  // En una subpantalla (ej. el detalle de un pedido) el encabezado muestra "atrás":
+  // con la app instalada no hay barra del navegador ni botón para volver.
+  const padre = pathname !== actual.href && pathname.startsWith(actual.href + '/') ? actual.href : null;
   // "Más" queda marcado cuando la pantalla actual no está en la barra inferior.
   const enBarra = barraInferior.some((item) => esRutaActiva(pathname, item.href));
 
@@ -175,14 +180,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <header className="sticky top-0 z-30 px-3 sm:px-4 lg:pl-2 lg:pr-6 pt-[max(0.75rem,env(safe-area-inset-top))] lg:pt-4">
           <div className="glass rounded-[20px] h-14 lg:h-16 px-3 sm:px-5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              {/* Botón hamburguesa (solo móvil) */}
-              <button
-                onClick={() => setSidebarOpen(true)}
-                className="btn-icon lg:hidden p-2"
-                aria-label="Abrir menú"
-              >
-                <Menu size={19} strokeWidth={1.9} />
-              </button>
+              {/* Móvil: "atrás" en subpantallas; si no, el botón de menú */}
+              {padre ? (
+                <Link href={padre} className="btn-icon lg:hidden p-2" aria-label={`Volver a ${actual.label}`}>
+                  <ArrowLeft size={19} strokeWidth={1.9} />
+                </Link>
+              ) : (
+                <button
+                  onClick={() => setSidebarOpen(true)}
+                  className="btn-icon lg:hidden p-2"
+                  aria-label="Abrir menú"
+                >
+                  <Menu size={19} strokeWidth={1.9} />
+                </button>
+              )}
               <div className="min-w-0">
                 <div className="hidden sm:block text-[11px] font-medium text-faint leading-none mb-1">
                   Bloquera Tonka / {actual.label}
@@ -211,6 +222,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </main>
       </div>
+
+      <AvisoSinConexion />
+      <DeslizarParaActualizar />
+      <VibrarAlGuardar />
 
       {/* Barra de navegación inferior (solo teléfono / tableta) */}
       <nav

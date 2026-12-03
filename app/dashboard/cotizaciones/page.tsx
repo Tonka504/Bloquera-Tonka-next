@@ -14,6 +14,7 @@ import {
 } from '../../actions';
 import { generateInvoicePDF } from '../../../lib/generateInvoicePDF';
 import { compartirPorWhatsApp } from '../../../lib/compartirWhatsApp';
+import { enlaceLlamada } from '../../../lib/telefono';
 import { calcularDescuento, labelDescuento, UMBRAL_DESCUENTO_AUTOMATICO, type DescuentoTipo } from '../../../lib/descuento';
 import { dinero, entero, fechaCorta, hoyLocal } from '../seguimiento/formato';
 import { Cargando, IconoBloque } from '../../components/ui';
@@ -301,7 +302,14 @@ export default function CotizacionesPage() {
                       <p className="text-ink font-medium">{c.cliente}</p>
                       {(c.rtn || c.telefono) && (
                         <p className="text-xs text-muted mt-0.5">
-                          {[c.rtn && `RTN ${c.rtn}`, c.telefono && `Tel. ${c.telefono}`].filter(Boolean).join(' · ')}
+                          {c.rtn && `RTN ${c.rtn}`}
+                          {c.rtn && c.telefono && ' · '}
+                          {c.telefono && (
+                            // Un toque para llamar al cliente desde el celular
+                            <a href={enlaceLlamada(c.telefono)} className="text-safety-deep underline-offset-2 hover:underline">
+                              Tel. {c.telefono}
+                            </a>
+                          )}
                         </p>
                       )}
                     </td>
