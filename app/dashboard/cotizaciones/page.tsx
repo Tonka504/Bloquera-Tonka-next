@@ -15,7 +15,7 @@ import {
 import { generateInvoicePDF } from '../../../lib/generateInvoicePDF';
 import { compartirPorWhatsApp } from '../../../lib/compartirWhatsApp';
 import { enlaceLlamada } from '../../../lib/telefono';
-import { TASA_ISV } from '../../../lib/isv';
+import { isvIncluido } from '../../../lib/isv';
 import { calcularDescuento, labelDescuento, UMBRAL_DESCUENTO_AUTOMATICO, type DescuentoTipo } from '../../../lib/descuento';
 import { dinero, entero, fechaCorta, hoyLocal } from '../seguimiento/formato';
 import { Cargando, IconoBloque } from '../../components/ui';
@@ -134,9 +134,9 @@ export default function CotizacionesPage() {
   // Mientras no se toque el descuento a mano, se sugiere el automático con más de 500 bloques.
   const descTipoEfectivo: DescuentoTipo = descTocado ? descTipo : bloques > UMBRAL_DESCUENTO_AUTOMATICO ? 'automatico' : 'ninguno';
   const descMonto = Math.round(calcularDescuento(subtotal, bloques, descTipoEfectivo, descValor) * 100) / 100;
-  const baseImponible = Math.round((subtotal - descMonto) * 100) / 100;
-  const isvMonto = conIsv ? Math.round(baseImponible * TASA_ISV * 100) / 100 : 0;
-  const total = Math.round((baseImponible + isvMonto) * 100) / 100;
+  const total = Math.round((subtotal - descMonto) * 100) / 100;
+  // El precio ya incluye el ISV: solo se desglosa cuánto del total es impuesto.
+  const isvMonto = conIsv ? isvIncluido(total) : 0;
 
   const abrirModal = () => {
     setFilas([nuevaFila('bloque_de_4"', config)]);
@@ -577,8 +577,8 @@ export default function CotizacionesPage() {
                     className="w-5 h-5 accent-safety-deep shrink-0"
                   />
                   <span className="text-sm text-ink">
-                    Cobrar ISV (15%)
-                    <span className="block text-xs text-muted">Se calcula sobre el subtotal menos el descuento</span>
+                    Con ISV (15%) incluido en el precio
+                    <span className="block text-xs text-muted">El PDF desglosa sub total e ISV de cada producto. Desmárquelo si no lleva impuesto.</span>
                   </span>
                 </label>
 
@@ -597,8 +597,8 @@ export default function CotizacionesPage() {
                   )}
                   {conIsv && (
                     <div className="flex justify-between px-4 py-2.5">
-                      <span className="text-muted">ISV 15%{descMonto > 0 ? ` sobre ${dinero(baseImponible)}` : ''}</span>
-                      <span className="text-ink whitespace-nowrap">+ {dinero(isvMonto)}</span>
+                      <span className="text-muted">ISV 15% incluido</span>
+                      <span className="text-ink whitespace-nowrap">{dinero(isvMonto)}</span>
                     </div>
                   )}
                   <div className="flex justify-between px-4 py-3">

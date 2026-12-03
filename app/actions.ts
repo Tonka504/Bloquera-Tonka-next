@@ -2,7 +2,7 @@
 
 import { sql } from '../lib/db';
 import { calcularDescuento, type DescuentoTipo } from '../lib/descuento';
-import { TASA_ISV } from '../lib/isv';
+import { isvIncluido } from '../lib/isv';
 
 // ============================================================
 // TIPO UNIFICADO - Funciona sin narrowing complejo
@@ -2082,8 +2082,8 @@ export async function eliminarPedidoSeguimientoAction(
 // Una cotización lleva los datos del cliente (nombre, RTN, identidad, teléfono,
 // dirección) y una o varias líneas de producto: bloques de 4", 5" o 6", arena
 // (m³) u otro producto con descripción libre. El descuento se aplica al subtotal.
-// El ISV (15%) es opcional y se calcula sobre el subtotal menos el descuento
-// (columnas de sql/2026-12-03_isv_cotizaciones.sql).
+// El ISV (15%) es opcional y va INCLUIDO en los precios: no se suma al total, se
+// desglosa (columnas de sql/2026-12-03_isv_cotizaciones.sql).
 
 export type TipoItemCotizacion = 'bloque_de_4"' | 'bloque_de_5"' | 'bloque_de_6"' | 'arena_m3' | 'otro';
 
@@ -2111,7 +2111,8 @@ export type Cotizacion = {
   descuento_monto: number;
   isv_aplica: boolean;
   isv_monto: number;
-  total: number; // ya incluye el ISV si aplica
+  total: number;
+  // isv_monto: parte del total que es ISV (incluido en los precios, no sumado)
   observaciones: string;
 };
 
@@ -2233,8 +2234,8 @@ export async function crearCotizacionAction(c: {
   const descuentoCentavos = aCentavos(calcularDescuento(subtotal, bloques, descuentoTipo, descuentoValor));
   const baseCentavos = subtotalCentavos - descuentoCentavos;
   const isv = Boolean(c.isv);
-  const isvCentavos = isv ? Math.round(baseCentavos * TASA_ISV) : 0;
-  const total = (baseCentavos + isvCentavos) / 100;
+  const total = baseCentavos / 100;
+  const isvCentavos = isv ? aCentavos(isvIncluido(total)) : 0;
 
   try {
     // Las columnas del ISV solo se escriben cuando se cobra, así las cotizaciones
