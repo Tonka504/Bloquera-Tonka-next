@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import type { DescuentoTipo } from './descuento';
-import { sinIsv } from './isv';
+import { isvUnitario } from './isv';
 
 // Paleta de marca: tinta casi negra + oro, sobre fondo blanco/marfil.
 // Inspirada en la plantilla de cotización con panel diagonal oscuro
@@ -173,7 +173,7 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
   const descuentoMonto = Number(factura.descuento_monto) || 0;
   const descuentoTipo: DescuentoTipo = factura.descuento_tipo || 'ninguno';
   const descuentoValor = Number(factura.descuento_valor) || 0;
-  // Cotizaciones con ISV: los precios ya lo incluyen y la tabla lo desglosa por producto.
+  // Cotizaciones con ISV: el precio guardado es sin impuesto y el 15% se suma encima.
   const isvMonto = Number(factura.isv_monto) || 0;
   const desglosarIsv = isvMonto > 0;
   const subtotal = Number(factura.subtotal) || totalVenta + descuentoMonto;
@@ -365,7 +365,7 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
 
   if (desglosarIsv) {
     // --- Con ISV: Cantidad | Medida | Descripción | Sub total | ISV | Precio | Total ---
-    // Sub total e ISV son por unidad; el precio (con ISV) por la cantidad da el total.
+    // Sub total (precio sin ISV), ISV y Precio son por unidad; Precio × cantidad = Total.
     const cols: { titulo: string; w: number; align: 'left' | 'center' | 'right' }[] = [
       { titulo: 'CANTIDAD', w: 0.1, align: 'center' },
       { titulo: 'MEDIDA', w: 0.11, align: 'center' },
@@ -405,7 +405,9 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
       const top = bodyYIsv + i * rowH;
       if (i > 0) doc.line(x0, top, x4, top);
       const ty = top + rowH / 2 + 1.3;
-      const base = sinIsv(linea.precio);
+      const base = linea.precio;
+      const isvU = isvUnitario(base);
+      const precioFinal = Math.round((base + isvU) * 100) / 100;
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
       doc.setTextColor(...TEXT);
@@ -413,10 +415,10 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
       textoEn(1, linea.unidad, ty);
       textoEn(2, linea.nombre || linea.titulo, ty);
       textoEn(3, fmt(base), ty);
-      textoEn(4, fmt(Math.round((linea.precio - base) * 100) / 100), ty);
-      textoEn(5, fmt(linea.precio), ty);
+      textoEn(4, fmt(isvU), ty);
+      textoEn(5, fmt(precioFinal), ty);
       doc.setFont('helvetica', 'bold');
-      textoEn(6, fmt(linea.total), ty);
+      textoEn(6, fmt(Math.round(precioFinal * linea.cantidad * 100) / 100), ty);
     });
 
     y = bodyYIsv + altoCuerpo + 7;
@@ -536,9 +538,7 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
   const summaryX = x4 - summaryW;
   const calloutW = tieneDescuento ? contentW - summaryW - 8 : 0;
 
-  const mostrarSubtotal = !desglosarIsv || tieneDescuento;
-  let summaryRows = 1; // Total
-  if (mostrarSubtotal) summaryRows += 1;
+  let summaryRows = 2; // Subtotal + Total
   if (tieneDescuento) summaryRows += 1;
   if (desglosarIsv) summaryRows += 1;
   if (anticipo > 0) summaryRows += 1;
@@ -595,13 +595,13 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
     ry += rowHS;
   };
 
-  if (mostrarSubtotal) drawSummaryRow('SUBTOTAL', `L ${fmt(subtotal)}`, { textColor: MUTED });
+  drawSummaryRow(desglosarIsv ? 'SUBTOTAL SIN ISV' : 'SUBTOTAL', `L ${fmt(subtotal)}`, { textColor: MUTED });
   if (tieneDescuento) {
     // Etiqueta corta aquí (el detalle — automático/%/monto — ya se ve en el recuadro de descuento).
     drawSummaryRow('DESCUENTO', `- L ${fmt(descuentoMonto)}`, { textColor: GOLD, bold: true });
   }
   if (desglosarIsv) {
-    drawSummaryRow('ISV 15% INCLUIDO', `L ${fmt(isvMonto)}`, { textColor: MUTED });
+    drawSummaryRow('ISV 15%', `+ L ${fmt(isvMonto)}`, { textColor: MUTED });
   }
   drawSummaryRow(esCotizacion ? 'TOTAL' + (tieneDescuento ? ' CON DESCUENTO' : '') : 'TOTAL A PAGAR', `L ${fmt(totalVenta)}`, {
     bg: INK,
