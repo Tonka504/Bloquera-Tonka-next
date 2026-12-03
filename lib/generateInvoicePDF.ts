@@ -187,8 +187,8 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
 
   // Líneas de la tabla de detalle. Las cotizaciones pueden traer varios productos en
   // `items` (bloques, arena u otros); facturas y pedidos traen uno solo (producto/cantidad).
-  type Linea = { titulo: string; nombre?: string; detalle: string[]; cantidad: number; unidad: string; precio: number; total: number };
-  type ItemDoc = { tipo?: string; descripcion?: string; unidad?: string; cantidad?: number; precio_unitario?: number; total?: number };
+  type Linea = { titulo: string; nombre?: string; detalle: string[]; cantidad: number; unidad: string; precio: number; total: number; isv?: boolean };
+  type ItemDoc = { tipo?: string; descripcion?: string; unidad?: string; cantidad?: number; precio_unitario?: number; total?: number; isv?: boolean };
   const itemsDoc: ItemDoc[] = Array.isArray(factura.items) ? factura.items : [];
   const lineas: Linea[] =
     itemsDoc.length > 0
@@ -203,12 +203,12 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
                 ? [m ? `Medida: ${m}` : '', 'Resistencia y calidad garantizada.', 'Ideal para todo tipo de construcción.'].filter(Boolean)
                 : ['Resistencia y calidad garantizada.'];
             const nombre = `BLOQUE DE CONCRETO ${m || ''}`.trim();
-            return { titulo: itemsDoc.length === 1 ? 'BLOQUE DE CONCRETO' : nombre, nombre, detalle, cantidad: cant, unidad: 'BLOQUES', precio, total };
+            return { titulo: itemsDoc.length === 1 ? 'BLOQUE DE CONCRETO' : nombre, nombre, detalle, cantidad: cant, unidad: 'BLOQUES', precio, total, isv: it.isv };
           }
           if (it.tipo === 'arena_m3') {
-            return { titulo: String(it.descripcion || 'Arena').toUpperCase(), detalle: ['Material para construcción.'], cantidad: cant, unidad: 'M³', precio, total };
+            return { titulo: String(it.descripcion || 'Arena').toUpperCase(), detalle: ['Material para construcción.'], cantidad: cant, unidad: 'M³', precio, total, isv: it.isv };
           }
-          return { titulo: String(it.descripcion || 'Producto').toUpperCase(), detalle: [], cantidad: cant, unidad: String(it.unidad || 'unidades').toUpperCase(), precio, total };
+          return { titulo: String(it.descripcion || 'Producto').toUpperCase(), detalle: [], cantidad: cant, unidad: String(it.unidad || 'unidades').toUpperCase(), precio, total, isv: it.isv };
         })
       : [
           {
@@ -406,7 +406,8 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
       if (i > 0) doc.line(x0, top, x4, top);
       const ty = top + rowH / 2 + 1.3;
       const base = linea.precio;
-      const isvU = isvUnitario(base);
+      // Los productos que no llevan ISV salen con ISV 0 y su precio sin aumento.
+      const isvU = linea.isv === false ? 0 : isvUnitario(base);
       const precioFinal = Math.round((base + isvU) * 100) / 100;
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);

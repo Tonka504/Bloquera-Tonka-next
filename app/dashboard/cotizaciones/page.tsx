@@ -41,6 +41,7 @@ type FilaItem = {
   unidad: string;
   cantidad: string;
   precio: string;
+  isv: boolean; // este producto lleva ISV
 };
 
 const esBloque = (t: TipoItemCotizacion) => t.startsWith('bloque_de_');
@@ -90,6 +91,7 @@ const nuevaFila = (tipo: TipoItemCotizacion, config: Configuracion | null): Fila
   unidad: tipo === 'otro' ? 'unidades' : '',
   cantidad: '',
   precio: precioConfig(config, tipo),
+  isv: false,
 });
 
 export default function CotizacionesPage() {
@@ -106,7 +108,6 @@ export default function CotizacionesPage() {
   const [descTipo, setDescTipo] = useState<DescuentoTipo>('ninguno');
   const [descValor, setDescValor] = useState(0);
   const [descTocado, setDescTocado] = useState(false);
-  const [conIsv, setConIsv] = useState(false);
   // Cotización que se está modificando (null = nueva)
   const [editando, setEditando] = useState<Cotizacion | null>(null);
 
@@ -137,14 +138,13 @@ export default function CotizacionesPage() {
   // Mientras no se toque el descuento a mano, se sugiere el automático con más de 500 bloques.
   const descTipoEfectivo: DescuentoTipo = descTocado ? descTipo : bloques > UMBRAL_DESCUENTO_AUTOMATICO ? 'automatico' : 'ninguno';
   const descMonto = Math.round(calcularDescuento(subtotal, bloques, descTipoEfectivo, descValor) * 100) / 100;
-  // El ISV se suma sobre el precio (los precios se escriben sin impuesto).
-  const isvMonto = conIsv
-    ? isvCotizacion(
-        filas.map((f) => ({ cantidad: parseFloat(f.cantidad) || 0, precio_unitario: parseFloat(f.precio) || 0 })),
-        subtotal,
-        descMonto
-      )
-    : 0;
+  // El ISV se suma sobre el precio (sin impuesto) solo de los productos marcados.
+  const conIsv = filas.some((f) => f.isv);
+  const isvMonto = isvCotizacion(
+    filas.map((f) => ({ cantidad: parseFloat(f.cantidad) || 0, precio_unitario: parseFloat(f.precio) || 0, isv: f.isv })),
+    subtotal,
+    descMonto
+  );
   const total = Math.round((subtotal - descMonto + isvMonto) * 100) / 100;
 
   const abrirModal = () => {
@@ -153,7 +153,6 @@ export default function CotizacionesPage() {
     setDescTipo('ninguno');
     setDescValor(0);
     setDescTocado(false);
-    setConIsv(false);
     setShowModal(true);
   };
 
@@ -168,13 +167,13 @@ export default function CotizacionesPage() {
         unidad: i.tipo === 'otro' ? i.unidad : '',
         cantidad: String(i.cantidad),
         precio: String(i.precio_unitario),
+        isv: i.isv,
       }))
     );
     // Se respeta el descuento guardado (no se vuelve a sugerir el automático).
     setDescTipo(c.descuento_tipo);
     setDescValor(c.descuento_valor);
     setDescTocado(true);
-    setConIsv(c.isv_aplica || c.isv_monto > 0);
     setShowModal(true);
   };
 
@@ -220,10 +219,10 @@ export default function CotizacionesPage() {
         unidad: f.unidad,
         cantidad: parseFloat(f.cantidad),
         precio_unitario: parseFloat(f.precio),
+        isv: f.isv,
       })),
       descuento_tipo: descTipoEfectivo,
       descuento_valor: descValor,
-      isv: conIsv,
       observaciones: valor('observaciones'),
     };
     const r = editando ? await actualizarCotizacionAction(editando.id, datos) : await crearCotizacionAction(datos);
@@ -538,12 +537,21 @@ export default function CotizacionesPage() {
                         />
                       </div>
                       <div className="col-span-2 sm:col-span-3 text-right sm:pb-2.5">
-                        <p className="text-[11px] text-muted">{conIsv ? 'Total con ISV' : 'Total'}</p>
+                        <p className="text-[11px] text-muted">{f.isv ? 'Total con ISV' : 'Total'}</p>
                         <p className="font-semibold text-ink tabular-nums">
-                          {dinero(conIsv ? Math.round(precioConIsv(parseFloat(f.precio) || 0) * (parseFloat(f.cantidad) || 0) * 100) / 100 : totalFila(f))}
+                          {dinero(f.isv ? Math.round(precioConIsv(parseFloat(f.precio) || 0) * (parseFloat(f.cantidad) || 0) * 100) / 100 : totalFila(f))}
                         </p>
                       </div>
-                      {conIsv && parseFloat(f.precio) > 0 && (
+                      <label className="col-span-2 sm:col-span-12 flex items-center gap-2.5 cursor-pointer select-none text-sm text-ink -mt-1">
+                        <input
+                          type="checkbox"
+                          checked={f.isv}
+                          onChange={(e) => cambiarFila(f.key, { isv: e.target.checked })}
+                          className="w-5 h-5 accent-safety-deep shrink-0"
+                        />
+                        Lleva ISV (15%)
+                      </label>
+                      {f.isv && parseFloat(f.precio) > 0 && (
                         <p className="col-span-2 sm:col-span-12 text-xs text-ink-soft -mt-1">
                           Precio con ISV: {dinero(parseFloat(f.precio))} + {dinero(isvUnitario(parseFloat(f.precio)))} de ISV ={' '}
                           <span className="font-semibold text-ink">{dinero(precioConIsv(parseFloat(f.precio)))}</span> c/u
@@ -619,19 +627,6 @@ export default function CotizacionesPage() {
                     />
                   )}
                 </div>
-
-                <label className="flex items-center gap-3 cursor-pointer select-none rounded-2xl bg-white/55 border border-white/80 px-4 py-3">
-                  <input
-                    type="checkbox"
-                    checked={conIsv}
-                    onChange={(e) => setConIsv(e.target.checked)}
-                    className="w-5 h-5 accent-safety-deep shrink-0"
-                  />
-                  <span className="text-sm text-ink">
-                    Agregar ISV (15%) sobre el precio
-                    <span className="block text-xs text-muted">Escriba los precios sin impuesto; el 15% se suma a cada producto. Desmárquelo si no lleva impuesto.</span>
-                  </span>
-                </label>
 
                 <div className="rounded-2xl bg-white/60 border border-white/80 divide-y divide-brand-line text-sm">
                   <div className="flex justify-between px-4 py-2.5">
