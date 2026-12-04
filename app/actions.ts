@@ -3,6 +3,7 @@
 import { sql } from '../lib/db';
 import { calcularDescuento, type DescuentoTipo } from '../lib/descuento';
 import { isvCotizacion } from '../lib/isv';
+import { PRODUCTOS_COTIZACION, TIPOS_ITEM_COTIZACION, type TipoItemCotizacion } from '../lib/productosCotizacion';
 
 // ============================================================
 // TIPO UNIFICADO - Funciona sin narrowing complejo
@@ -2086,7 +2087,8 @@ export async function eliminarPedidoSeguimientoAction(
 // sin impuesto (columnas de sql/2026-12-03_isv_cotizaciones.sql). Cada producto guarda en
 // "items" si lleva ISV; isv_aplica indica si al menos uno lo lleva.
 
-export type TipoItemCotizacion = 'bloque_de_4"' | 'bloque_de_5"' | 'bloque_de_6"' | 'arena_m3' | 'otro';
+// Los productos (y cuáles llevan ISV por defecto) están en lib/productosCotizacion.ts.
+export type { TipoItemCotizacion };
 
 export type ItemCotizacion = {
   tipo: TipoItemCotizacion;
@@ -2118,7 +2120,6 @@ export type Cotizacion = {
 };
 
 const TIPOS_DESCUENTO: DescuentoTipo[] = ['ninguno', 'no_aplica', 'automatico', 'porcentaje', 'monto'];
-const TIPOS_ITEM_COTIZACION: TipoItemCotizacion[] = ['bloque_de_4"', 'bloque_de_5"', 'bloque_de_6"', 'arena_m3', 'otro'];
 const MAX_ITEMS_COTIZACION = 8;
 const MENSAJE_SIN_TABLA_COTIZACIONES =
   'Falta activar Cotizaciones en la base de datos (ejecute sql/2026-12-02_cotizaciones.sql en Neon).';
@@ -2230,6 +2231,10 @@ async function guardarCotizacion(c: DatosCotizacion, id?: number): Promise<Serve
     } else if (it.tipo === 'arena_m3') {
       descripcion = texto(it.descripcion) || 'Arena';
       unidad = 'm³';
+    } else if (it.tipo !== 'otro') {
+      // Cemento y materiales (arena fina, grava, piedra...): nombre y unidad fijos.
+      descripcion = PRODUCTOS_COTIZACION[it.tipo].nombre;
+      unidad = PRODUCTOS_COTIZACION[it.tipo].unidad;
     } else {
       descripcion = texto(it.descripcion);
       unidad = texto(it.unidad) || 'unidades';

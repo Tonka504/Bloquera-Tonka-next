@@ -17,6 +17,7 @@ import { generateInvoicePDF } from '../../../lib/generateInvoicePDF';
 import { compartirPorWhatsApp } from '../../../lib/compartirWhatsApp';
 import { enlaceLlamada } from '../../../lib/telefono';
 import { isvCotizacion, isvUnitario, precioConIsv } from '../../../lib/isv';
+import { PRODUCTOS_COTIZACION, esBloqueCotizacion, llevaIsvPorDefecto } from '../../../lib/productosCotizacion';
 import { calcularDescuento, labelDescuento, UMBRAL_DESCUENTO_AUTOMATICO, type DescuentoTipo } from '../../../lib/descuento';
 import { dinero, entero, fechaCorta, hoyLocal } from '../seguimiento/formato';
 import { Cargando, IconoBloque } from '../../components/ui';
@@ -26,11 +27,19 @@ const labelCls = 'block text-xs font-medium text-muted mb-1.5';
 const thCls = 'px-5 py-3.5 text-[11px] font-medium text-muted tracking-normal';
 const MAX_ITEMS = 8;
 
+// Bloques y cemento llevan ISV por defecto; los materiales (m³) van exentos.
 const OPCIONES_PRODUCTO: { value: TipoItemCotizacion; label: string }[] = [
   { value: 'bloque_de_4"', label: 'Bloque de 4"' },
   { value: 'bloque_de_5"', label: 'Bloque de 5"' },
   { value: 'bloque_de_6"', label: 'Bloque de 6"' },
-  { value: 'arena_m3', label: 'Arena (m³)' },
+  { value: 'cemento', label: 'Cemento (bolsas)' },
+  { value: 'arena_fina', label: 'Arena fina (m³)' },
+  { value: 'arena_gruesa', label: 'Arena gruesa (m³)' },
+  { value: 'material_selecto', label: 'Material selecto (m³)' },
+  { value: 'grava_3_8', label: 'Grava de 3/8" (m³)' },
+  { value: 'grava_3_4', label: 'Grava de 3/4" (m³)' },
+  { value: 'piedra_cerro', label: 'Piedra de cerro (m³)' },
+  { value: 'arena_m3', label: 'Otra arena (m³)' },
   { value: 'otro', label: 'Otro producto' },
 ];
 
@@ -42,9 +51,10 @@ type FilaItem = {
   cantidad: string;
   precio: string;
   isv: boolean; // este producto lleva ISV
+  isvTocado: boolean; // la casilla se cambió a mano: ya no se marca sola
 };
 
-const esBloque = (t: TipoItemCotizacion) => t.startsWith('bloque_de_');
+const esBloque = esBloqueCotizacion;
 
 function precioConfig(config: Configuracion | null, tipo: TipoItemCotizacion) {
   if (!config || !esBloque(tipo)) return '';
@@ -91,7 +101,8 @@ const nuevaFila = (tipo: TipoItemCotizacion, config: Configuracion | null): Fila
   unidad: tipo === 'otro' ? 'unidades' : '',
   cantidad: '',
   precio: precioConfig(config, tipo),
-  isv: false,
+  isv: llevaIsvPorDefecto(tipo, ''),
+  isvTocado: false,
 });
 
 export default function CotizacionesPage() {
@@ -168,6 +179,7 @@ export default function CotizacionesPage() {
         cantidad: String(i.cantidad),
         precio: String(i.precio_unitario),
         isv: i.isv,
+        isvTocado: true,
       }))
     );
     // Se respeta el descuento guardado (no se vuelve a sugerir el automático).
@@ -181,8 +193,15 @@ export default function CotizacionesPage() {
     if (filas.length >= MAX_ITEMS) return toast.error(`Máximo ${MAX_ITEMS} productos por cotización`);
     setFilas((prev) => [...prev, nuevaFila(tipo, config)]);
   };
+  // Mientras no se toque la casilla del ISV, se marca sola según el producto (bloques y cemento).
   const cambiarFila = (key: number, cambios: Partial<FilaItem>) =>
-    setFilas((prev) => prev.map((f) => (f.key === key ? { ...f, ...cambios } : f)));
+    setFilas((prev) =>
+      prev.map((f) => {
+        if (f.key !== key) return f;
+        const nueva = { ...f, ...cambios };
+        return nueva.isvTocado ? nueva : { ...nueva, isv: llevaIsvPorDefecto(nueva.tipo, nueva.descripcion) };
+      })
+    );
   const cambiarTipoFila = (f: FilaItem, tipo: TipoItemCotizacion) => {
     const sugerido = precioConfig(config, tipo);
     cambiarFila(f.key, {
@@ -468,8 +487,11 @@ export default function CotizacionesPage() {
                     <button type="button" onClick={() => agregarFila('bloque_de_4"')} className="btn btn-secondary px-3 py-1.5 text-xs">
                       <IconoBloque size={14} /> Agregar bloque
                     </button>
-                    <button type="button" onClick={() => agregarFila('arena_m3')} className="btn btn-secondary px-3 py-1.5 text-xs">
-                      <Shovel size={14} /> Agregar arena
+                    <button type="button" onClick={() => agregarFila('cemento')} className="btn btn-secondary px-3 py-1.5 text-xs">
+                      <Package size={14} /> Agregar cemento
+                    </button>
+                    <button type="button" onClick={() => agregarFila('arena_fina')} className="btn btn-secondary px-3 py-1.5 text-xs">
+                      <Shovel size={14} /> Agregar material
                     </button>
                     <button type="button" onClick={() => agregarFila('otro')} className="btn btn-secondary px-3 py-1.5 text-xs">
                       <Package size={14} /> Otro producto
@@ -513,7 +535,7 @@ export default function CotizacionesPage() {
                         </select>
                       </div>
                       <div className="col-span-1 sm:col-span-2">
-                        <label className={labelCls}>Cantidad{f.tipo === 'arena_m3' ? ' (m³)' : ''}</label>
+                        <label className={labelCls}>Cantidad{f.tipo !== 'otro' && !esBloque(f.tipo) ? ` (${PRODUCTOS_COTIZACION[f.tipo].unidad})` : ''}</label>
                         <input
                           type="number" inputMode="decimal"
                           min={esBloque(f.tipo) ? '1' : '0.01'}
@@ -546,7 +568,7 @@ export default function CotizacionesPage() {
                         <input
                           type="checkbox"
                           checked={f.isv}
-                          onChange={(e) => cambiarFila(f.key, { isv: e.target.checked })}
+                          onChange={(e) => cambiarFila(f.key, { isv: e.target.checked, isvTocado: true })}
                           className="w-5 h-5 accent-safety-deep shrink-0"
                         />
                         Lleva ISV (15%)
