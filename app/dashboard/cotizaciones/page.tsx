@@ -11,13 +11,12 @@ import {
   getConfiguracion,
   type Cotizacion,
   type Configuracion,
-  type TipoItemCotizacion,
 } from '../../actions';
 import { generateInvoicePDF } from '../../../lib/generateInvoicePDF';
 import { compartirPorWhatsApp } from '../../../lib/compartirWhatsApp';
 import { enlaceLlamada } from '../../../lib/telefono';
 import { isvCotizacion, isvUnitario, precioConIsv } from '../../../lib/isv';
-import { PRODUCTOS_COTIZACION, esBloqueCotizacion, llevaIsvPorDefecto } from '../../../lib/productosCotizacion';
+import { PRODUCTOS_COTIZACION, esBloqueCotizacion, llevaIsvPorDefecto, type TipoItemCotizacion } from '../../../lib/productosCotizacion';
 import { calcularDescuento, labelDescuento, UMBRAL_DESCUENTO_AUTOMATICO, type DescuentoTipo } from '../../../lib/descuento';
 import { dinero, entero, fechaCorta, hoyLocal } from '../seguimiento/formato';
 import { Cargando, IconoBloque } from '../../components/ui';

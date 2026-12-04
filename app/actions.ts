@@ -2088,7 +2088,8 @@ export async function eliminarPedidoSeguimientoAction(
 // "items" si lleva ISV; isv_aplica indica si al menos uno lo lleva.
 
 // Los productos (y cuáles llevan ISV por defecto) están en lib/productosCotizacion.ts.
-export type { TipoItemCotizacion };
+// Ojo: no re-exportar tipos aquí con "export type { ... }": en un archivo 'use server'
+// Next.js lo convierte en una exportación real y rompe todas las acciones de la página.
 
 export type ItemCotizacion = {
   tipo: TipoItemCotizacion;
