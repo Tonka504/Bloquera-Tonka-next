@@ -16,7 +16,7 @@ import { generateInvoicePDF } from '../../../lib/generateInvoicePDF';
 import { compartirPorWhatsApp } from '../../../lib/compartirWhatsApp';
 import { enlaceLlamada } from '../../../lib/telefono';
 import { isvCotizacion, isvUnitario, precioConIsv } from '../../../lib/isv';
-import { PRODUCTOS_COTIZACION, esBloqueCotizacion, llevaIsvPorDefecto, type TipoItemCotizacion } from '../../../lib/productosCotizacion';
+import { PRODUCTOS_COTIZACION, esBloqueCotizacion, llevaIsvPorDefecto, textoUnidad, type TipoItemCotizacion } from '../../../lib/productosCotizacion';
 import { calcularDescuento, labelDescuento, UMBRAL_DESCUENTO_AUTOMATICO, type DescuentoTipo } from '../../../lib/descuento';
 import { dinero, entero, fechaCorta, hoyLocal } from '../seguimiento/formato';
 import { Cargando, IconoBloque } from '../../components/ui';
@@ -26,19 +26,19 @@ const labelCls = 'block text-xs font-medium text-muted mb-1.5';
 const thCls = 'px-5 py-3.5 text-[11px] font-medium text-muted tracking-normal';
 const MAX_ITEMS = 8;
 
-// Bloques y cemento llevan ISV por defecto; los materiales (m³) van exentos.
+// Bloques y cemento llevan ISV por defecto; los materiales (por volquetada de 5 m³) van exentos.
 const OPCIONES_PRODUCTO: { value: TipoItemCotizacion; label: string }[] = [
   { value: 'bloque_de_4"', label: 'Bloque de 4"' },
   { value: 'bloque_de_5"', label: 'Bloque de 5"' },
   { value: 'bloque_de_6"', label: 'Bloque de 6"' },
   { value: 'cemento', label: 'Cemento (bolsas)' },
-  { value: 'arena_fina', label: 'Arena fina (m³)' },
-  { value: 'arena_gruesa', label: 'Arena gruesa (m³)' },
-  { value: 'material_selecto', label: 'Material selecto (m³)' },
-  { value: 'grava_3_8', label: 'Grava de 3/8" (m³)' },
-  { value: 'grava_3_4', label: 'Grava de 3/4" (m³)' },
-  { value: 'piedra_cerro', label: 'Piedra de cerro (m³)' },
-  { value: 'arena_m3', label: 'Otra arena (m³)' },
+  { value: 'arena_fina', label: 'Arena fina' },
+  { value: 'arena_gruesa', label: 'Arena gruesa' },
+  { value: 'material_selecto', label: 'Material selecto' },
+  { value: 'grava_3_8', label: 'Grava de 3/8"' },
+  { value: 'grava_3_4', label: 'Grava de 3/4"' },
+  { value: 'piedra_cerro', label: 'Piedra de cerro' },
+  { value: 'arena_m3', label: 'Otra arena (por m³)' },
   { value: 'otro', label: 'Otro producto' },
 ];
 
@@ -64,7 +64,7 @@ function precioConfig(config: Configuracion | null, tipo: TipoItemCotizacion) {
 const fmtCant = (n: number) => n.toLocaleString('es-HN', { maximumFractionDigits: 2 });
 
 function textoLinea(i: Cotizacion['items'][number]) {
-  return i.unidad === 'bloques' ? `${fmtCant(i.cantidad)} × ${i.descripcion}` : `${fmtCant(i.cantidad)} ${i.unidad} · ${i.descripcion}`;
+  return i.unidad === 'bloques' ? `${fmtCant(i.cantidad)} × ${i.descripcion}` : `${fmtCant(i.cantidad)} ${textoUnidad(i.cantidad, i.unidad)} · ${i.descripcion}`;
 }
 
 // Datos que espera la plantilla de lib/generateInvoicePDF.ts (sin num_factura = COTIZACIÓN).
@@ -534,7 +534,11 @@ export default function CotizacionesPage() {
                         </select>
                       </div>
                       <div className="col-span-1 sm:col-span-2">
-                        <label className={labelCls}>Cantidad{f.tipo !== 'otro' && !esBloque(f.tipo) ? ` (${PRODUCTOS_COTIZACION[f.tipo].unidad})` : ''}</label>
+                        <label className={labelCls}>
+                          {PRODUCTOS_COTIZACION[f.tipo].unidad === 'volquetadas'
+                            ? 'Volquetadas'
+                            : `Cantidad${f.tipo !== 'otro' && !esBloque(f.tipo) ? ` (${PRODUCTOS_COTIZACION[f.tipo].unidad})` : ''}`}
+                        </label>
                         <input
                           type="number" inputMode="decimal"
                           min={esBloque(f.tipo) ? '1' : '0.01'}
@@ -546,7 +550,7 @@ export default function CotizacionesPage() {
                         />
                       </div>
                       <div className="col-span-1 sm:col-span-3">
-                        <label className={labelCls}>Precio unit. (L.)</label>
+                        <label className={labelCls}>{PRODUCTOS_COTIZACION[f.tipo].unidad === 'volquetadas' ? 'Precio x volq. (L.)' : 'Precio unit. (L.)'}</label>
                         <input
                           type="number" inputMode="decimal"
                           min="0.01"
@@ -579,6 +583,9 @@ export default function CotizacionesPage() {
                         </p>
                       )}
 
+                      {PRODUCTOS_COTIZACION[f.tipo].unidad === 'volquetadas' && (
+                        <p className="col-span-2 sm:col-span-12 text-xs text-muted -mt-1">Se vende por volquetada: 1 volquetada = 5 m³.</p>
+                      )}
                       {f.tipo === 'arena_m3' && (
                         <div className="col-span-2 sm:col-span-12">
                           <label className={labelCls}>Descripción (opcional)</label>

@@ -188,7 +188,8 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
 
   // Líneas de la tabla de detalle. Las cotizaciones pueden traer varios productos en
   // `items` (bloques, arena u otros); facturas y pedidos traen uno solo (producto/cantidad).
-  type Linea = { titulo: string; nombre?: string; detalle: string[]; cantidad: number; unidad: string; precio: number; total: number; isv?: boolean };
+  // medida: texto corto para la columna MEDIDA de la tabla con ISV (si no, se usa unidad).
+  type Linea = { titulo: string; nombre?: string; medida?: string; detalle: string[]; cantidad: number; unidad: string; precio: number; total: number; isv?: boolean };
   type ItemDoc = { tipo?: string; descripcion?: string; unidad?: string; cantidad?: number; precio_unitario?: number; total?: number; isv?: boolean };
   const itemsDoc: ItemDoc[] = Array.isArray(factura.items) ? factura.items : [];
   const lineas: Linea[] =
@@ -207,7 +208,18 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
             return { titulo: itemsDoc.length === 1 ? 'BLOQUE DE CONCRETO' : nombre, nombre, detalle, cantidad: cant, unidad: 'BLOQUES', precio, total, isv: it.isv };
           }
           if (esMaterialCotizacion(String(it.tipo || ''))) {
-            return { titulo: String(it.descripcion || 'Arena').toUpperCase(), detalle: ['Material para construcción.'], cantidad: cant, unidad: 'M³', precio, total, isv: it.isv };
+            const porVolquetada = it.unidad === 'volquetadas';
+            const titulo = String(it.descripcion || 'Arena').toUpperCase();
+            return {
+              titulo,
+              ...(porVolquetada ? { nombre: `${titulo} (VOLQUETADA)`, medida: '5 M³' } : {}),
+              detalle: [porVolquetada ? 'Precio por volquetada de 5 m³.' : 'Material para construcción.'],
+              cantidad: cant,
+              unidad: porVolquetada ? 'VOLQ. 5 M³' : 'M³',
+              precio,
+              total,
+              isv: it.isv,
+            };
           }
           return { titulo: String(it.descripcion || 'Producto').toUpperCase(), detalle: [], cantidad: cant, unidad: String(it.unidad || 'unidades').toUpperCase(), precio, total, isv: it.isv };
         })
@@ -414,7 +426,7 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
       doc.setFontSize(9);
       doc.setTextColor(...TEXT);
       textoEn(0, fmtCantidad(linea.cantidad), ty);
-      textoEn(1, linea.unidad, ty);
+      textoEn(1, linea.medida || linea.unidad, ty);
       textoEn(2, linea.nombre || linea.titulo, ty);
       textoEn(3, fmt(base), ty);
       textoEn(4, fmt(isvU), ty);

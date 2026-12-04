@@ -1,5 +1,6 @@
 import { generateInvoicePDF } from './generateInvoicePDF';
 import { enlaceWhatsApp } from './telefono';
+import { textoUnidad } from './productosCotizacion';
 
 const lps = (n: number) =>
   `L. ${Number(n || 0).toLocaleString('es-HN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -14,7 +15,7 @@ export function mensajeWhatsApp(datos: any): string {
   const detalle =
     Array.isArray(datos.items) && datos.items.length > 0
       ? datos.items
-          .map((i: { cantidad: number; unidad: string; descripcion: string }) => (i.unidad === 'bloques' ? `${cant(i.cantidad)} ${i.descripcion}` : `${cant(i.cantidad)} ${i.unidad} de ${i.descripcion}`))
+          .map((i: { cantidad: number; unidad: string; descripcion: string }) => (i.unidad === 'bloques' ? `${cant(i.cantidad)} ${i.descripcion}` : `${cant(i.cantidad)} ${textoUnidad(i.cantidad, i.unidad)} de ${i.descripcion}`))
           .join(', ')
       : `${cant(datos.cantidad)} ${datos.producto}`;
 
