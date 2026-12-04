@@ -2121,7 +2121,7 @@ export type Cotizacion = {
 };
 
 const TIPOS_DESCUENTO: DescuentoTipo[] = ['ninguno', 'no_aplica', 'automatico', 'porcentaje', 'monto'];
-const MAX_ITEMS_COTIZACION = 8;
+const MAX_ITEMS_COTIZACION = 9;
 const MENSAJE_SIN_TABLA_COTIZACIONES =
   'Falta activar Cotizaciones en la base de datos (ejecute sql/2026-12-02_cotizaciones.sql en Neon).';
 

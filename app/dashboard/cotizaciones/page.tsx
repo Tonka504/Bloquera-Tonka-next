@@ -24,7 +24,7 @@ import { Cargando, IconoBloque } from '../../components/ui';
 const inputCls = 'field w-full py-2.5 text-base text-ink';
 const labelCls = 'block text-xs font-medium text-muted mb-1.5';
 const thCls = 'px-5 py-3.5 text-[11px] font-medium text-muted tracking-normal';
-const MAX_ITEMS = 8;
+const MAX_ITEMS = 9;
 
 // Bloques y cemento llevan ISV por defecto; los materiales (por volquetada de 5 m³) van exentos.
 const OPCIONES_PRODUCTO: { value: TipoItemCotizacion; label: string }[] = [
