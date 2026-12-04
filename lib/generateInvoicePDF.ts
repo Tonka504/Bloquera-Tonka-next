@@ -502,7 +502,8 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
     y = bodyY + rowH + 7;
   } else {
     // --- Varios productos: una fila por producto, más compactas si son muchas ---
-    const rowH = lineas.length <= 3 ? 16 : lineas.length <= 5 ? 13 : 11;
+    // Con 9 productos las filas se compactan un poco para que las condiciones no toquen el pie.
+    const rowH = lineas.length <= 3 ? 16 : lineas.length <= 5 ? 13 : lineas.length <= 8 ? 11 : 10;
     const altoCuerpo = rowH * lineas.length;
     doc.setDrawColor(...INK);
     doc.setLineWidth(0.5);
