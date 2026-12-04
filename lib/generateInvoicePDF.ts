@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import type { DescuentoTipo } from './descuento';
 import { isvUnitario } from './isv';
+import { esMaterialCotizacion } from './productosCotizacion';
 
 // Paleta de marca: tinta casi negra + oro, sobre fondo blanco/marfil.
 // Inspirada en la plantilla de cotización con panel diagonal oscuro
@@ -205,7 +206,7 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
             const nombre = `BLOQUE DE CONCRETO ${m || ''}`.trim();
             return { titulo: itemsDoc.length === 1 ? 'BLOQUE DE CONCRETO' : nombre, nombre, detalle, cantidad: cant, unidad: 'BLOQUES', precio, total, isv: it.isv };
           }
-          if (it.tipo === 'arena_m3') {
+          if (esMaterialCotizacion(String(it.tipo || ''))) {
             return { titulo: String(it.descripcion || 'Arena').toUpperCase(), detalle: ['Material para construcción.'], cantidad: cant, unidad: 'M³', precio, total, isv: it.isv };
           }
           return { titulo: String(it.descripcion || 'Producto').toUpperCase(), detalle: [], cantidad: cant, unidad: String(it.unidad || 'unidades').toUpperCase(), precio, total, isv: it.isv };
