@@ -405,8 +405,14 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
     cols.forEach((c, i) => textoEn(i, c.titulo, y + hHead / 2 + 1.3));
 
     const bodyYIsv = y + hHead;
-    const rowH = 8;
-    const altoCuerpo = rowH * lineas.length;
+    // Cada fila crece según cuántas líneas ocupe la descripción (ej. "ARENA GRUESA (VOLQUETADA)").
+    const rowHMin = 8;
+    const altoLinea = 3.9;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    const descripciones = lineas.map((l) => doc.splitTextToSize(l.nombre || l.titulo, xs[3] - xs[2] - 4) as string[]);
+    const altos = descripciones.map((d) => Math.max(rowHMin, d.length * altoLinea + 4.2));
+    const altoCuerpo = altos.reduce((s, h) => s + h, 0);
     doc.setDrawColor(...INK);
     doc.setLineWidth(0.5);
     doc.rect(x0, y, contentW, hHead + altoCuerpo, 'S');
@@ -414,8 +420,9 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
     doc.setLineWidth(0.3);
     xs.slice(1, -1).forEach((xLine) => doc.line(xLine, bodyYIsv, xLine, bodyYIsv + altoCuerpo));
 
+    let top = bodyYIsv;
     lineas.forEach((linea, i) => {
-      const top = bodyYIsv + i * rowH;
+      const rowH = altos[i];
       if (i > 0) doc.line(x0, top, x4, top);
       const ty = top + rowH / 2 + 1.3;
       const base = linea.precio;
@@ -427,12 +434,15 @@ export function generateInvoicePDF(factura: any, opciones: { salida?: 'descargar
       doc.setTextColor(...TEXT);
       textoEn(0, fmtCantidad(linea.cantidad), ty);
       textoEn(1, linea.medida || linea.unidad, ty);
-      textoEn(2, linea.nombre || linea.titulo, ty);
+      const desc = descripciones[i];
+      const tyDesc = ty - ((desc.length - 1) * altoLinea) / 2;
+      desc.forEach((texto, j) => doc.text(texto, xs[2] + 2.5, tyDesc + j * altoLinea));
       textoEn(3, fmt(base), ty);
       textoEn(4, fmt(isvU), ty);
       textoEn(5, fmt(precioFinal), ty);
       doc.setFont('helvetica', 'bold');
       textoEn(6, fmt(Math.round(precioFinal * linea.cantidad * 100) / 100), ty);
+      top += rowH;
     });
 
     y = bodyYIsv + altoCuerpo + 7;
