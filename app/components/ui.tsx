@@ -79,10 +79,10 @@ export function Cargando({ texto = 'Cargando...' }: { texto?: string }) {
         {[0, 1, 2].map((i) => (
           <span
             key={i}
-            className="block w-[9px] rounded-[3px] bg-linear-to-b from-[#ffb066] to-[#e0631c] shadow-[0_4px_10px_-3px_rgba(242,118,43,.6)]"
+            className="block w-[9px] origin-bottom rounded-[3px] bg-linear-to-b from-[#ffb066] to-[#e0631c] shadow-[0_4px_10px_-3px_rgba(242,118,43,.6)]"
             style={{
               height: `${8 + i * 4}px`,
-              animation: `block-drop 1.2s cubic-bezier(.2,.8,.2,1) ${i * 0.15}s infinite`,
+              animation: `block-drop 1.1s ease-in-out ${i * 0.12}s infinite`,
             }}
           />
         ))}
@@ -233,7 +233,7 @@ export function AnilloProgreso({
           strokeDasharray={largo}
           strokeDashoffset={largo * (1 - p / 100)}
           style={{
-            transition: 'stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)',
+            transition: 'stroke-dashoffset 0.9s var(--ease-out-expo)',
             filter: claro ? 'drop-shadow(0 0 6px rgba(255,255,255,.7))' : 'drop-shadow(0 0 6px rgba(242,140,40,.5))',
           }}
         />
@@ -309,9 +309,9 @@ export function IndicadorConsola({
   );
 
   const clase =
-    'group relative block glass rounded-[20px] p-4 sm:p-5 min-w-0 animate-[rise-in_.5s_cubic-bezier(.2,.8,.2,1)_backwards] ' +
-    'transition-[transform,box-shadow,background] duration-300 hover:-translate-y-1 hover:bg-white/80 hover:shadow-[var(--shadow-2)]';
-  const estilo = { animationDelay: `${retraso}s` };
+    'group relative block glass rounded-[20px] p-4 sm:p-5 min-w-0 anim-rise ' +
+    'transition-[translate,box-shadow,background] duration-300 ease-out-expo hover:-translate-y-1 hover:bg-white/80 hover:shadow-[var(--shadow-2)]';
+  const estilo = { '--i': `${retraso}s` } as React.CSSProperties;
 
   return href ? (
     <Link href={href} className={clase} style={estilo}>

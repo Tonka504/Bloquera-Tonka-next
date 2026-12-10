@@ -56,7 +56,15 @@
   /* Antes era la franja amarillo/negro; ahora es una barra de acento */
   --tx-hazard: linear-gradient(180deg, #ffb066, #f2762b);
 
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* --- Movimiento (skill motion) ---
+     Entradas: out-expo (arranca rápido, frena largo). Salidas: in-quart y
+     ~70 % de la duración de la entrada. Pops pequeños: out-back. */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-in-quart: cubic-bezier(0.5, 0, 0.75, 0);
+  --ease-in-out-cubic: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-out-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out: var(--ease-out-expo);
 
   --background: var(--workspace);
   --foreground: var(--ink);
@@ -107,6 +115,16 @@
 
   --font-sans: var(--font-body);
   --font-display: var(--font-display);
+
+  /* Utilidades ease-out-expo, ease-in-quart… y curva por defecto de
+     transition-colors / transition-all (antes la genérica de Tailwind). */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-in-quart: cubic-bezier(0.5, 0, 0.75, 0);
+  --ease-in-out-cubic: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-out-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --default-transition-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  --default-transition-duration: 180ms;
 }
 
 /* =====================================================================
@@ -279,7 +297,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   }
   .btn-danger:hover:not(:disabled) {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 0 4px rgba(224, 87, 79, 0.18), 0 14px 28px -10px rgba(216, 68, 60, 0.75);
-    animation: warn-nudge 0.5s var(--ease-out) 1;
+    animation: warn-nudge 0.3s var(--ease-in-out-cubic) 1;
   }
 
   .btn-success {
@@ -322,7 +340,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   .btn-icon-danger:hover:not(:disabled) {
     color: var(--alert);
     box-shadow: inset 0 1px 0 #fff, 0 0 0 3px rgba(224, 87, 79, 0.16);
-    animation: warn-nudge 0.45s var(--ease-out) 1;
+    animation: warn-nudge 0.3s var(--ease-in-out-cubic) 1;
   }
 
   /* Botones de filtro (chips) */
@@ -383,7 +401,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     backdrop-filter: var(--glass-blur);
     border: 1px solid var(--glass-border);
     box-shadow: var(--shadow-1);
-    animation: rise-in 0.5s var(--ease-out) backwards;
   }
   .panel:has(table) {
     overflow: hidden;
@@ -684,7 +701,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
   box-shadow: var(--shadow-1);
-  animation: rise-in 0.5s var(--ease-out) backwards;
   transition: transform 0.25s var(--ease-out), box-shadow 0.25s, background 0.25s;
 }
 .kpi-grid > *:hover {
@@ -692,18 +708,42 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   background: var(--glass-strong);
   box-shadow: var(--shadow-2);
 }
-.kpi-grid > *:nth-child(2) { animation-delay: 0.05s; }
-.kpi-grid > *:nth-child(3) { animation-delay: 0.1s; }
-.kpi-grid > *:nth-child(4) { animation-delay: 0.15s; }
-.kpi-grid > *:nth-child(5) { animation-delay: 0.2s; }
-.kpi-grid > *:nth-child(n + 6) { animation-delay: 0.25s; }
+/* Stagger de 50 ms entre tarjetas */
+.kpi-grid > *:nth-child(2) { --i: 0.05s; }
+.kpi-grid > *:nth-child(3) { --i: 0.1s; }
+.kpi-grid > *:nth-child(4) { --i: 0.15s; }
+.kpi-grid > *:nth-child(5) { --i: 0.2s; }
+.kpi-grid > *:nth-child(n + 6) { --i: 0.25s; }
+
+/* ---------- Entrada de tarjetas y paneles (overlapping action) ----------
+   La posición arranca primero, la escala 80 ms después y la opacidad dura
+   ~55 % del recorrido. Retraso = --d (sección de la pantalla, se hereda)
+   + --i (posición dentro de un grupo). */
+.panel,
+.kpi-grid > *,
+.anim-rise {
+  animation:
+    rise-move 0.55s var(--ease-out-expo) calc(var(--d, 0s) + var(--i, 0s)) backwards,
+    rise-scale 0.6s var(--ease-out-expo) calc(var(--d, 0s) + var(--i, 0s) + 0.08s) backwards,
+    fade-in 0.3s var(--ease-out-quart) calc(var(--d, 0s) + var(--i, 0s)) backwards;
+}
+/* Barras de gráficas: crecen desde la base */
+.anim-grow {
+  transform-origin: bottom;
+  animation: grow-up 0.7s var(--ease-out-expo) calc(var(--d, 0s) + var(--i, 0s)) backwards;
+}
+/* Cada bloque de la pantalla entra 60 ms después del anterior */
+.page-enter > * > :nth-child(2) { --d: 0.06s; }
+.page-enter > * > :nth-child(3) { --d: 0.12s; }
+.page-enter > * > :nth-child(4) { --d: 0.18s; }
+.page-enter > * > :nth-child(n + 5) { --d: 0.24s; }
 
 /* ---------- Ventanas modales ---------- */
 .modal-backdrop {
   background-color: rgba(60, 40, 28, 0.22) !important;
   -webkit-backdrop-filter: blur(10px) saturate(140%);
   backdrop-filter: blur(10px) saturate(140%);
-  animation: fade-in 0.2s ease-out both;
+  animation: fade-in 0.2s var(--ease-out-quart) both;
 }
 .modal-backdrop > * {
   position: relative;
@@ -713,12 +753,19 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   -webkit-backdrop-filter: blur(28px) saturate(170%);
   backdrop-filter: blur(28px) saturate(170%);
   box-shadow: var(--shadow-3);
-  animation: modal-in 0.32s var(--ease-out) both;
+  /* Sube primero, la escala llega 60 ms después, el fade es corto */
+  animation:
+    modal-move 0.45s var(--ease-out-expo) both,
+    modal-scale 0.5s var(--ease-out-expo) 0.06s both,
+    fade-in 0.22s var(--ease-out-quart) both;
 }
 
-/* ---------- Transición entre pantallas ---------- */
+/* ---------- Transición entre pantallas ----------
+   Solo un fundido corto: el movimiento lo hacen los paneles escalonados
+   (una sola cosa protagonista). Sin transform: así el botón flotante
+   (position: fixed) no se descoloca durante la animación. */
 .page-enter {
-  animation: page-in 0.4s var(--ease-out) backwards;
+  animation: fade-in 0.25s var(--ease-out-quart) backwards;
 }
 
 /* =====================================================================
@@ -745,7 +792,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     background-image:
       radial-gradient(45% 40% at 20% 15%, rgba(255, 168, 108, 0.55), transparent 70%),
       radial-gradient(45% 40% at 85% 90%, rgba(255, 196, 120, 0.45), transparent 70%);
-    animation: splash-out 0.45s ease 0.75s forwards;
+    animation: splash-out 0.32s var(--ease-in-quart) 0.8s forwards;
   }
   .pantalla-inicio-logo {
     width: 96px;
@@ -753,30 +800,27 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     border-radius: 26px;
     background: url("/icons/icon-192.png") center / cover;
     box-shadow: 0 18px 40px -14px rgba(150, 80, 30, 0.6), 0 0 0 3px #fff;
-    animation: splash-logo 0.6s var(--ease-out) both;
+    animation: splash-logo 0.5s var(--ease-out-back) both;
   }
   .pantalla-inicio-nombre {
     font-family: var(--font-display), system-ui, sans-serif;
     font-weight: 700;
     font-size: 1.15rem;
     color: var(--ink);
-    animation: fade-in 0.5s ease 0.15s both;
+    /* "Focus pull": entra desenfocado, subiendo, y se enfoca */
+    animation: focus-in 0.55s var(--ease-out-expo) 0.14s both;
   }
 }
 @keyframes splash-out {
   to { opacity: 0; visibility: hidden; }
 }
 @keyframes splash-logo {
-  from { opacity: 0; transform: scale(0.8); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; scale: 0.8; }
+}
+@keyframes focus-in {
+  from { opacity: 0; translate: 0 12px; filter: blur(8px); }
 }
 @media (max-width: 1023px) {
-  /* Sin desplazamiento en la transición: un transform haría que el botón
-     flotante (position: fixed) se ubique mal mientras dura la animación. */
-  .page-enter {
-    animation-name: fade-in;
-  }
-
   /* Botón principal de cada pantalla ("Nuevo pedido"…) flotando abajo a la
      derecha, sobre la barra de navegación, al alcance del pulgar. */
   .fab-movil {
@@ -816,7 +860,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     border-radius: 26px 26px 0 0;
     border-bottom: 0;
     padding-bottom: env(safe-area-inset-bottom);
-    animation: sheet-in 0.34s var(--ease-out) both;
+    animation: sheet-in 0.45s var(--ease-out-expo) both;
   }
   /* Asa para indicar que es una hoja */
   .modal-backdrop > *::before {
@@ -848,11 +892,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 .toast-industrial[data-type="success"] [data-icon] {
   color: var(--ok) !important;
-  animation: confirm-pop 0.5s var(--ease-out) both;
+  animation: confirm-pop 0.35s var(--ease-out-back) both;
 }
 .toast-industrial[data-type="error"] [data-icon] {
   color: var(--alert) !important;
-  animation: warn-nudge 0.5s var(--ease-out) 1;
+  animation: warn-nudge 0.3s var(--ease-in-out-cubic) 1;
 }
 .toast-industrial[data-type="warning"] [data-icon],
 .toast-industrial[data-type="info"] [data-icon] {
@@ -867,25 +911,29 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 /* =====================================================================
    ANIMACIONES
    ===================================================================== */
-@keyframes rise-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.99); }
-  to { opacity: 1; transform: none; }
+/* Se animan translate / scale (propiedades sueltas) para poder desfasarlas
+   entre sí y no chocar con el transform de los hover. */
+@keyframes rise-move {
+  from { translate: 0 14px; }
 }
-@keyframes page-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+@keyframes rise-scale {
+  from { scale: 0.97; }
+}
+@keyframes grow-up {
+  from { scale: 1 0; }
 }
 @keyframes fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-@keyframes modal-in {
-  from { opacity: 0; transform: translateY(16px) scale(0.96); }
-  to { opacity: 1; transform: none; }
+@keyframes modal-move {
+  from { translate: 0 18px; }
+}
+@keyframes modal-scale {
+  from { scale: 0.95; }
 }
 @keyframes sheet-in {
-  from { transform: translateY(100%); }
-  to { transform: none; }
+  from { translate: 0 100%; }
 }
 @keyframes warn-nudge {
   0%, 100% { transform: translateX(0); }
@@ -893,15 +941,18 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   50% { transform: translateX(2px); }
   75% { transform: translateX(-1px); }
 }
+/* El rebote lo pone la curva out-back */
 @keyframes confirm-pop {
-  0% { transform: scale(0.4); opacity: 0; }
-  60% { transform: scale(1.2); opacity: 1; }
-  100% { transform: scale(1); }
+  from { scale: 0.4; opacity: 0; }
 }
+/* Bloque de concreto (sensación "pesado"): cae acelerando, se aplasta al
+   tocar el suelo conservando volumen y recupera; luego se desvanece. */
 @keyframes block-drop {
-  0% { transform: translateY(-12px); opacity: 0; }
-  35%, 70% { transform: none; opacity: 1; }
-  100% { transform: none; opacity: 0; }
+  0% { translate: 0 -14px; scale: 1 1; opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+  12% { opacity: 1; }
+  30% { translate: 0 0; scale: 1.18 0.82; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  42%, 75% { translate: 0 0; scale: 1 1; opacity: 1; }
+  100% { translate: 0 0; scale: 1 1; opacity: 0; }
 }
 @keyframes led-pulse {
   0%, 100% { opacity: 1; }
@@ -917,6 +968,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
