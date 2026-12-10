@@ -211,7 +211,7 @@ export default function Dashboard() {
         <div className="space-y-6">
           {/* ---------------- Tarjeta principal + agenda ---------------- */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <section className="relative lg:col-span-2 overflow-hidden rounded-[26px] p-5 sm:p-8 text-white bg-[image:var(--grad-hero)] border border-white/40 shadow-[0_30px_60px_-28px_rgba(226,92,70,.75)] animate-[rise-in_.5s_cubic-bezier(.2,.8,.2,1)_backwards]">
+            <section className="relative lg:col-span-2 overflow-hidden rounded-[26px] p-5 sm:p-8 text-white bg-[image:var(--grad-hero)] border border-white/40 shadow-[0_30px_60px_-28px_rgba(226,92,70,.75)] anim-rise">
               <div className="absolute -right-16 -top-20 w-72 h-72 rounded-full bg-white/20 blur-2xl pointer-events-none" />
               <div className="absolute left-1/3 -bottom-28 w-80 h-80 rounded-full bg-[#ffd39a]/25 blur-3xl pointer-events-none" />
 
@@ -431,12 +431,12 @@ export default function Dashboard() {
                             {dinero(Number(item.total))}
                           </span>
                           <div
-                            className={`w-full max-w-[42px] rounded-full transition-all duration-500 animate-[rise-in_.6s_cubic-bezier(.2,.8,.2,1)_backwards] ${
+                            className={`w-full max-w-[42px] rounded-full transition-[box-shadow,border-color] anim-grow ${
                               ultimo
                                 ? 'bg-linear-to-t from-[#e0631c] to-[#ffb066] shadow-[0_10px_24px_-8px_rgba(242,118,43,.7)]'
                                 : 'bg-linear-to-t from-[#f7c9a4] to-white/80 group-hover:from-[#f2802c] group-hover:to-[#ffb066] border border-white/80'
                             }`}
-                            style={{ height: `${height}%`, animationDelay: `${idx * 0.06}s` }}
+                            style={{ height: `${height}%`, '--i': `${idx * 0.06}s` } as React.CSSProperties}
                             title={dinero(Number(item.total))}
                           />
                           <span className="text-xs font-semibold text-muted">{formatMes(item.mes)}</span>

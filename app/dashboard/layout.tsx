@@ -81,8 +81,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       {/* Sidebar flotante de vidrio */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-[16.5rem] shrink-0 p-3 lg:p-4 transform transition-transform duration-300 ease-out lg:sticky lg:top-0 lg:h-screen lg:z-auto lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-50 w-[16.5rem] shrink-0 p-3 lg:p-4 transition-[translate] lg:sticky lg:top-0 lg:h-screen lg:z-auto lg:translate-x-0 ${
+          /* Entra con out-expo; sale más rápido (~70 %) con in-quart */
+          sidebarOpen ? 'translate-x-0 duration-[400ms] ease-out-expo' : '-translate-x-full duration-[280ms] ease-in-quart'
         }`}
       >
         <div className="glass-strong h-full rounded-[26px] flex flex-col overflow-hidden">

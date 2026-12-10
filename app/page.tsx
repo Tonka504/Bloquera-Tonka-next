@@ -33,7 +33,7 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center p-4 sm:p-8">
       <div className="w-full max-w-5xl grid lg:grid-cols-[1.1fr_1fr] gap-5">
         {/* Presentación (solo pantallas grandes) */}
-        <div className="relative hidden lg:flex flex-col justify-between gap-10 min-h-[560px] overflow-hidden rounded-[28px] p-10 text-white bg-[image:var(--grad-hero)] shadow-[0_30px_60px_-24px_rgba(226,92,70,.6)] animate-[rise-in_.5s_cubic-bezier(.2,.8,.2,1)_backwards]">
+        <div className="relative hidden lg:flex flex-col justify-between gap-10 min-h-[560px] overflow-hidden rounded-[28px] p-10 text-white bg-[image:var(--grad-hero)] shadow-[0_30px_60px_-24px_rgba(226,92,70,.6)] anim-rise">
           <div className="absolute -right-20 -top-20 w-72 h-72 rounded-full bg-white/20 blur-2xl pointer-events-none" />
           <div className="absolute -left-16 -bottom-24 w-80 h-80 rounded-full bg-[#ffd39a]/30 blur-3xl pointer-events-none" />
 
@@ -44,7 +44,7 @@ export default function LoginPage() {
 
           <div className="relative max-w-md">
             <p className="text-sm font-semibold text-white/80 mb-3">Sistema de gestión</p>
-            <h2 className="font-display text-[2.6rem] leading-[1.05]">Producción, pedidos y entregas en un solo lugar.</h2>
+            <h2 className="font-display text-[2.6rem] leading-[1.05] [animation:focus-in_.6s_var(--ease-out-expo)_.12s_both]">Producción, pedidos y entregas en un solo lugar.</h2>
             <div className="mt-8 grid grid-cols-2 gap-3">
               {[
                 { icon: Factory, texto: 'Producción' },
@@ -54,8 +54,8 @@ export default function LoginPage() {
               ].map(({ icon: Icon, texto }, i) => (
                 <div
                   key={texto}
-                  className="flex items-center gap-3 rounded-2xl bg-white/15 border border-white/30 backdrop-blur-md px-3 py-3 animate-[rise-in_.5s_cubic-bezier(.2,.8,.2,1)_backwards]"
-                  style={{ animationDelay: `${0.1 + i * 0.06}s` }}
+                  className="flex items-center gap-3 rounded-2xl bg-white/15 border border-white/30 backdrop-blur-md px-3 py-3 anim-rise"
+                  style={{ '--i': `${0.25 + i * 0.06}s` } as React.CSSProperties}
                 >
                   <span className="flex items-center justify-center w-9 h-9 rounded-xl bg-white/90 text-safety-deep">
                     <Icon size={17} strokeWidth={1.9} />
@@ -82,7 +82,7 @@ export default function LoginPage() {
             </div>
 
             {/* Tarjeta de Login */}
-            <div className="glass-strong rounded-[28px] p-8 sm:p-10 animate-[rise-in_.5s_cubic-bezier(.2,.8,.2,1)_backwards]">
+            <div className="glass-strong rounded-[28px] p-8 sm:p-10 anim-rise [--i:.08s]">
               <h2 className="font-display text-3xl text-ink">Bienvenido</h2>
               <p className="text-muted mt-1.5 mb-8 text-sm">Ingrese sus datos para continuar.</p>
 
